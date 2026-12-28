@@ -1,0 +1,23 @@
+# Dart / Flutter build & cache artifacts
+**/build/
+**/.dart_tool/
+**/.packages
+**/pubspec.overrides.yaml
+**/ephemeral/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+
+# Local encrypted / dev databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# OS & IDE metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml

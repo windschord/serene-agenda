@@ -1,0 +1,86 @@
+name: Serene Agenda CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Security audit — ensure zero Node.js / npm manifests
+        run: |
+          FOUND=$(find . -name 'package.json' -o -name 'package-lock.json' -o -name 'node_modules')
+          if [ -n "$FOUND" ]; then
+            echo "Unexpected Node.js artifacts found: $FOUND"
+            exit 1
+          fi
+      - name: Analyze & test serene_agenda_core
+        working-directory: packages/serene_agenda_core
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+      - name: Analyze & test serene_agenda_app
+        working-directory: packages/serene_agenda_app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+  build-macos:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build serene-agenda-mcp (macOS)
+        working-directory: packages/serene_agenda_core
+        run: |
+          dart pub get
+          mkdir -p build
+          dart compile exe bin/serene_agenda_mcp_server.dart -o build/serene-agenda-mcp-macos
+      - name: Build Flutter macOS release
+        working-directory: packages/serene_agenda_app
+        run: |
+          flutter pub get
+          flutter build macos --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serene-agenda-macos
+          path: |
+            packages/serene_agenda_app/build/macos/Build/Products/Release/serene_agenda_app.app
+            packages/serene_agenda_core/build/serene-agenda-mcp-macos
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build serene-agenda-mcp (Windows)
+        working-directory: packages/serene_agenda_core
+        run: |
+          dart pub get
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          dart compile exe bin/serene_agenda_mcp_server.dart -o build/serene-agenda-mcp-windows.exe
+      - name: Build Flutter Windows release
+        working-directory: packages/serene_agenda_app
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serene-agenda-windows
+          path: |
+            packages/serene_agenda_app/build/windows/x64/runner/Release
+            packages/serene_agenda_core/build/serene-agenda-mcp-windows.exe
