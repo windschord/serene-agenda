@@ -348,7 +348,7 @@ class SereneAgendaMcpServer {
   static const List<Map<String, dynamic>> _toolDefinitions = [
     {
       'name': 'list_view',
-      'description': 'List tasks/events in a Things 3-style smart view (inbox, today, upcoming, anytime, someday, logbook, repeating).',
+      'description': 'List tasks/events in a GTD smart view (inbox, today, upcoming, anytime, someday, logbook, repeating).',
       'inputSchema': {
         'type': 'object',
         'properties': {

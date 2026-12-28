@@ -1,6 +1,6 @@
 import 'tag.dart';
 
-/// Broad area of responsibility (e.g., 仕事, プライベート) matching Things 3 Areas.
+/// Broad area of responsibility (e.g., 仕事, プライベート) grouping projects and tasks.
 class Area {
   final String id;
   final String title;

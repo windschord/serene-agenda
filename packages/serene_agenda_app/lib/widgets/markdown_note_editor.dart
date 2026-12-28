@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Things 3-inspired Markdown note field supporting `**bold**`, `*italic*`,
+/// Markdown note field supporting `**bold**`, `*italic*`,
 /// `::highlight::`, and `- bullets` with inline edit/preview toggle.
 class MarkdownNoteEditor extends StatefulWidget {
   final String initialText;

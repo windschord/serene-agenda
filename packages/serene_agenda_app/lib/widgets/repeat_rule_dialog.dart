@@ -8,7 +8,7 @@ class RepeatRuleResult {
   const RepeatRuleResult({required this.rule, required this.firstOccurrenceDate});
 }
 
-/// Things 3.23-parity repeating rule configuration dialog.
+/// Repeating rule configuration dialog.
 class RepeatRuleDialog extends StatefulWidget {
   final RecurrenceRule? initialRule;
   final LocalDate defaultFirstDate;

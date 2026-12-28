@@ -45,7 +45,7 @@ class ParsedSchedule {
   }
 }
 
-/// Japanese & English natural language date/time parser inspired by Things 3 When input.
+/// Japanese & English natural language date/time parser for When input.
 class NaturalDateParser {
   static const Map<String, int> _jaWeekdays = {
     '月': DateTime.monday,

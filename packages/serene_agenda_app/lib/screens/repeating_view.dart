@@ -4,7 +4,7 @@ import '../state/serene_agenda_controller.dart';
 import '../theme/serene_agenda_theme.dart';
 import '../widgets/repeat_rule_dialog.dart';
 
-/// Displays all repeating Task and Project templates with Things 3.23 controls:
+/// Displays all repeating Task and Project templates with schedule controls:
 /// Pause/Resume, Create Next Copy early, Edit Rule, and Stop.
 class RepeatingView extends StatelessWidget {
   final SereneAgendaController controller;

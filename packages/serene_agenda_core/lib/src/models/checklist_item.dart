@@ -1,4 +1,4 @@
-/// Sub-step inside a task (Things 3 Checklist item).
+/// Sub-step checklist item inside a task.
 class ChecklistItem {
   final String id;
   final String taskId;

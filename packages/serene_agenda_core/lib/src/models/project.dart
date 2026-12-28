@@ -14,7 +14,7 @@ class ProjectProgress {
   double get ratio => total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
 }
 
-/// Goal-oriented container holding tasks and optional section headings (Things 3 Project).
+/// Goal-oriented container holding tasks and optional section headings.
 class Project {
   final String id;
   final String? areaId;

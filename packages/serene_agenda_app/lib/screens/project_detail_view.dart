@@ -8,7 +8,7 @@ import '../widgets/progress_pie.dart';
 import '../widgets/repeat_rule_dialog.dart';
 import '../widgets/task_card.dart';
 
-/// Things 3-style Project view with ProgressPie, editable Markdown notes,
+/// Project detail view with ProgressPie, editable Markdown notes,
 /// Headings, drag-and-drop task ordering, Later items, and AI Breakdown.
 class ProjectDetailView extends StatefulWidget {
   final SereneAgendaController controller;

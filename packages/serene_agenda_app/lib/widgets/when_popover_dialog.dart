@@ -19,7 +19,7 @@ class WhenSelection {
   });
 }
 
-/// Things 3-inspired "When" popover with Japanese/English natural language input,
+/// "When" popover with Japanese/English natural language input,
 /// quick buckets, calendar date picker, and reminder time picker.
 class WhenPopoverDialog extends StatefulWidget {
   final LocalDate today;

@@ -1,7 +1,7 @@
 import 'package:serene_agenda_core/serene_agenda_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Things 3.23 choice dialog when rescheduling a regularly repeating task copy.
+/// Choice dialog when rescheduling a regularly repeating task copy.
 class RescheduleRepeatingDialog extends StatelessWidget {
   final LocalDate newDate;
 

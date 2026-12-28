@@ -20,7 +20,7 @@ void main() {
     );
   });
 
-  test('Smart lists follow Things 3 semantics (Today, This Evening, Deadline, Anytime, Someday)', () {
+  test('Smart lists follow GTD semantics (Today, This Evening, Deadline, Anytime, Someday)', () {
     final inbox = repo.createTask(title: 'Inbox item', scheduleBucket: ScheduleBucket.inbox);
     final tToday = repo.createTask(title: 'Today task', scheduleBucket: ScheduleBucket.today, startDate: today);
     final tEvening = repo.createTask(title: 'Evening task', scheduleBucket: ScheduleBucket.thisEvening, startDate: today);

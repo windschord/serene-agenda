@@ -4,7 +4,7 @@ import '../models/project.dart';
 import '../models/recurrence_rule.dart';
 import '../models/task.dart';
 
-/// Recurrence engine implementing Things 3.23+ repeating tasks & projects semantics.
+/// Recurrence engine implementing repeating tasks & projects semantics.
 class RecurrenceEngine {
   final SereneAgendaRepository repo;
 
@@ -182,7 +182,7 @@ class RecurrenceEngine {
     return createdTasks;
   }
 
-  /// Creates the next occurrence copy ahead of time (Things 3.23 "Create Next Copy").
+  /// Creates the next occurrence copy ahead of time ("Create Next Copy").
   Task? createNextTaskCopyEarly(String templateId, {LocalDate? today}) {
     final template = repo.getTask(templateId);
     if (template == null || !template.isRepeatingTemplate || template.recurrenceRule == null) {
@@ -263,7 +263,7 @@ class RecurrenceEngine {
 
   /// Completes a task; if it is an `afterCompletion` repeating copy, schedules the
   /// next occurrence relative to [completedAt]. Regular repeating copies can be
-  /// completed early without shifting the template rule (Things 3.23).
+  /// completed early without shifting the template rule.
   Task completeTaskWithRecurrence(String taskId, DateTime completedAt) {
     final task = repo.getTask(taskId);
     if (task == null) throw StateError('Task not found: $taskId');
@@ -296,7 +296,7 @@ class RecurrenceEngine {
     return completed;
   }
 
-  /// Reschedules a copy of a repeating task (Things 3.23 "Make Exception" vs "Update Rule").
+  /// Reschedules a copy of a repeating task ("Make Exception" vs "Update Rule").
   Task rescheduleRepeatingCopy(
     String taskId,
     LocalDate newDate,

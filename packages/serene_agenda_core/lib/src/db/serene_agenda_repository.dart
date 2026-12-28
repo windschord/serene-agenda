@@ -13,7 +13,7 @@ import '../models/tag.dart';
 import '../models/task.dart';
 import 'serene_agenda_database.dart';
 
-/// Complete local-first repository implementing Things 3 semantics on SQLite/SQLCipher.
+/// Complete local-first GTD repository on SQLite/SQLCipher.
 class SereneAgendaRepository {
   final SereneAgendaDatabase db;
   final Uuid _uuid = const Uuid();
@@ -938,7 +938,7 @@ class SereneAgendaRepository {
   }
 
   // ---------------------------------------------------------------------------
-  // Smart Lists (Things 3 Exact Semantics)
+  // Smart Lists (GTD View Semantics)
   // ---------------------------------------------------------------------------
 
   List<Task> getInbox() {

@@ -1,5 +1,5 @@
 name: serene_agenda_app
-description: "Serene Agenda — Things 3-inspired AI-native GTD desktop app."
+description: "Serene Agenda — AI-native, local-first GTD desktop app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
