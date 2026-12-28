@@ -22,6 +22,7 @@ class MainFlutterWindow: NSWindow {
   }
 }
 
+// REQ-0015: macOS EventKit読み取り専用ミラー
 /// Embedded EventKit bridge exposing Apple Calendar read-only access over
 /// the `dev.windschord.serene_agenda/eventkit` Flutter MethodChannel.
 final class EventKitBridge {

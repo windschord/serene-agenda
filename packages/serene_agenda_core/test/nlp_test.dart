@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 void main() {
   const ref = LocalDate(2026, 12, 27); // Sunday
 
+  // REQ-0009
   test('Japanese relative dates and times parse accurately', () {
     final pToday = NaturalDateParser.parse('今日', referenceDate: ref)!;
     expect(pToday.date, ref);
@@ -45,6 +46,7 @@ void main() {
     expect(pEndOfMonth.date, const LocalDate(2026, 12, 31));
   });
 
+  // REQ-0009
   test('English relative dates and times parse accurately', () {
     final p1 = NaturalDateParser.parse('tomorrow 9am', referenceDate: ref)!;
     expect(p1.date, const LocalDate(2026, 12, 28));

@@ -8,6 +8,7 @@ import '../models/calendar_models.dart';
 import 'calendar_provider.dart';
 import 'ics_parser.dart';
 
+// REQ-0017: CalDAV REPORT calendar-query連携
 /// Pure-Dart read-only CalDAV provider (compatible with iCloud, Nextcloud, Fastmail, etc.).
 class CalDavCalendarProvider implements CalendarProvider {
   final String sourceId;

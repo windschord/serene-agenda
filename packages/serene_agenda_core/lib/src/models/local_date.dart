@@ -1,3 +1,4 @@
+// REQ-0009: タイムゾーン非依存LocalDate（YYYY-MM-DD）
 /// Pure calendar date without time-of-day or timezone offset drift.
 ///
 /// Serialized as ISO-8601 `YYYY-MM-DD`.

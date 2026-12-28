@@ -6,6 +6,7 @@ import '../models/local_date.dart';
 import '../models/task.dart';
 import '../recurrence/recurrence_engine.dart';
 
+// REQ-0020: ローカルstdio MCPサーバー（13ツール）
 /// Pure-Dart MCP (Model Context Protocol) JSON-RPC 2.0 request handler.
 ///
 /// Transport-agnostic: used by both the standalone stdio CLI executable

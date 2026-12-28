@@ -1,6 +1,7 @@
 import '../models/ai_models.dart';
 import 'llm_provider.dart';
 
+// REQ-0019: オフライン既定と選択可能なLLMプロバイダー
 /// Deterministic offline placeholder provider used when no external LLM is configured.
 ///
 /// The actual rich offline Japanese/English heuristics execute inside [AiGtdService]

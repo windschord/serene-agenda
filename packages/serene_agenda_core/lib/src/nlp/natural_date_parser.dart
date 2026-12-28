@@ -45,6 +45,7 @@ class ParsedSchedule {
   }
 }
 
+// REQ-0009: 開始日と締切の分離および日英自然言語入力
 /// Japanese & English natural language date/time parser for When input.
 class NaturalDateParser {
   static const Map<String, int> _jaWeekdays = {

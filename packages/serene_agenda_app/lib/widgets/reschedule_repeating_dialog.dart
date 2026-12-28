@@ -1,6 +1,7 @@
 import 'package:serene_agenda_core/serene_agenda_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+// REQ-0012: 早期完了・例外移動・ルール更新の制御
 /// Choice dialog when rescheduling a regularly repeating task copy.
 class RescheduleRepeatingDialog extends StatelessWidget {
   final LocalDate newDate;

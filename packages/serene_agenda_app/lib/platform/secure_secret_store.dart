@@ -21,6 +21,7 @@ abstract interface class SecureSecretStore {
   Future<void> delete(String key);
 }
 
+// REQ-0024: 秘密情報のOSセキュアストレージ分離
 /// OS-backed encrypted secret storage:
 /// - macOS: Keychain Services
 /// - Windows: Credential Manager / DPAPI

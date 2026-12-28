@@ -359,6 +359,7 @@ class SereneAgendaRepository {
     });
   }
 
+  // REQ-0002: プロジェクト進捗の円形プログレス表示
   ProjectProgress computeProjectProgress(String projectId) {
     final rows = db.raw.select(
       '''
@@ -591,6 +592,7 @@ class SereneAgendaRepository {
     return result;
   }
 
+  // REQ-0001: GTD階層構造と階層タグ継承
   List<Tag> getEffectiveTagsForTask(String taskId) {
     final task = getTask(taskId);
     if (task == null) return const [];
@@ -900,6 +902,7 @@ class SereneAgendaRepository {
     });
   }
 
+  // REQ-0007: ゴミ箱・復元・完全削除とLogbook
   void trashTask(String taskId) {
     updateTask(taskId, trashedAt: DateTime.now().toUtc());
   }
@@ -941,6 +944,7 @@ class SereneAgendaRepository {
   // Smart Lists (GTD View Semantics)
   // ---------------------------------------------------------------------------
 
+  // REQ-0003: 組み込みスマートリストとToday表示切替
   List<Task> getInbox() {
     final rows = db.raw.select(
       '''
@@ -1165,6 +1169,7 @@ class SereneAgendaRepository {
   // Search (Quick Find)
   // ---------------------------------------------------------------------------
 
+  // REQ-0005: クイック検索（Quick Find）
   List<SearchHit> search(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
@@ -1285,6 +1290,7 @@ class SereneAgendaRepository {
     return rows.map(_mapTask).toList();
   }
 
+  // REQ-0014: 30秒ポーリングのリマインダー通知とスヌーズ
   Task snoozeReminder(String taskId, DateTime until) {
     return updateTask(taskId, reminderSnoozedUntil: until.toUtc());
   }

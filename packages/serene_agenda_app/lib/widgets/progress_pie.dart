@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+// REQ-0002: プロジェクト進捗の円形プログレス表示
 /// Circular project progress pie indicator.
 class ProgressPie extends StatelessWidget {
   final double progress;

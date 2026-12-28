@@ -17,6 +17,7 @@ void main() {
 
   tearDown(() => db.close());
 
+  // REQ-0018, REQ-0019
   test('AiGtdService offline workflows triage inbox, clarify brain dump, plan today, and breakdown project', () async {
     repo.createTask(title: '明日 10時 歯医者の予約電話をする', scheduleBucket: ScheduleBucket.inbox);
     final service = AiGtdService(repo: repo);
@@ -64,6 +65,7 @@ void main() {
     expect(review.narrativeSummary, isNotEmpty);
   });
 
+  // REQ-0019
   test('Claude, OpenAI, Gemini, and Ollama providers parse fenced JSON responses', () async {
     final mockClaude = MockClient((_) async => http.Response(
           jsonEncode({
@@ -114,6 +116,7 @@ void main() {
     expect(await ollama.completeJson(systemPrompt: 's', userPrompt: 'u'), '{"ok":true}');
   });
 
+  // REQ-0020
   test('SereneAgendaMcpServer handles initialize, tools/list, create_task, and list_view', () async {
     final mcp = SereneAgendaMcpServer(repo: repo);
     final init = await mcp.handleMessage({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize'});
@@ -136,6 +139,7 @@ void main() {
     expect(repo.getInbox().map((t) => t.title), contains('MCP Created Task'));
   });
 
+  // REQ-0021
   test('SereneAgendaMcpHttpServer binds loopback, requires Bearer token, and blocks foreign Origin', () async {
     final mcp = SereneAgendaMcpServer(repo: repo);
     final server = SereneAgendaMcpHttpServer(mcp: mcp, bearerToken: 'secret-token-123');
@@ -165,6 +169,7 @@ void main() {
     expect(jsonDecode(ok.body)['result'], isA<Map>());
   });
 
+  // REQ-0008
   test('ExportService round-trips JSON backup and produces Markdown export', () {
     final p = repo.createProject(title: 'BackupProj');
     final h = repo.createHeading(projectId: p.id, title: 'Step1');

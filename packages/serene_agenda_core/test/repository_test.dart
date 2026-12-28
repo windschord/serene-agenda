@@ -13,6 +13,7 @@ void main() {
 
   tearDown(() => db.close());
 
+  // REQ-0023
   test('SQLCipher key validation rejects malformed keys', () {
     expect(
       () => SereneAgendaDatabase.inMemory(encryptionKeyHex: 'too-short'),
@@ -20,6 +21,7 @@ void main() {
     );
   });
 
+  // REQ-0003
   test('Smart lists follow GTD semantics (Today, This Evening, Deadline, Anytime, Someday)', () {
     final inbox = repo.createTask(title: 'Inbox item', scheduleBucket: ScheduleBucket.inbox);
     final tToday = repo.createTask(title: 'Today task', scheduleBucket: ScheduleBucket.today, startDate: today);
@@ -56,6 +58,7 @@ void main() {
     expect(repo.getSomeday().map((t) => t.id), [tSomedayDue.id]);
   });
 
+  // REQ-0001, REQ-0002
   test('Project progress excludes canceled tasks and supports headings and tag inheritance', () {
     final parentTag = repo.createTag(name: 'Work');
     final childTag = repo.createTag(name: 'Urgent', parentId: parentTag.id);
@@ -82,6 +85,7 @@ void main() {
     expect(repo.filterTasksByTag([hydrated], parentTag.id), hasLength(1));
   });
 
+  // REQ-0005
   test('Quick Find searches tasks, notes, checklists, headings, projects, areas, tags', () {
     final proj = repo.createProject(title: 'Alpha Project');
     repo.createHeading(projectId: proj.id, title: 'Beta Section');
@@ -95,6 +99,7 @@ void main() {
     expect(repo.search('alpha').any((h) => h.kind == SearchHitKind.project), isTrue);
   });
 
+  // REQ-0007
   test('Trash, restore, emptyTrash, and logbook work properly', () {
     final t = repo.createTask(title: 'Temp task', scheduleBucket: ScheduleBucket.today, startDate: today);
     repo.trashTask(t.id);
@@ -115,6 +120,7 @@ void main() {
     expect(repo.getLogbook().map((x) => x.id), contains(done.id));
   });
 
+  // REQ-0014
   test('Reminders respect snooze timestamps', () {
     final now = DateTime.utc(2026, 12, 27, 10, 0);
     final t = repo.createTask(

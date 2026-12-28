@@ -6,6 +6,7 @@ import '../theme/serene_agenda_theme.dart';
 import '../widgets/calendar_events_strip.dart';
 import '../widgets/task_card.dart';
 
+// REQ-0003: 組み込みスマートリストとToday表示切替
 /// Shared view for Inbox, Today (+ This Evening), Anytime, and Someday.
 class SmartListView extends StatefulWidget {
   final SereneAgendaController controller;
