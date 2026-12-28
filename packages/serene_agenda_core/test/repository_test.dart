@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:serene_agenda_core/serene_agenda_core.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -132,5 +135,141 @@ void main() {
     repo.snoozeReminder(t.id, now.add(const Duration(hours: 1)));
     expect(repo.getPendingReminders(now), isEmpty);
     expect(repo.getPendingReminders(now.add(const Duration(hours: 2))).map((x) => x.id), [t.id]);
+  });
+
+  // REQ-0026
+  test('Schema v2 includes sync_version on all 6 core tables and increments on updates and soft deletes', () {
+    final versionRow = db.raw.select("SELECT value FROM schema_meta WHERE key = 'schema_version';");
+    expect(versionRow.single['value'], '2');
+
+    for (final table in ['areas', 'projects', 'headings', 'tasks', 'checklist_items', 'tags']) {
+      final cols = db.raw.select('PRAGMA table_info($table);').map((r) => r['name']).toSet();
+      expect(cols, contains('sync_version'), reason: '$table must have sync_version');
+    }
+
+    final project = repo.createProject(title: 'Sync PJ');
+    final heading = repo.createHeading(projectId: project.id, title: 'Section 1');
+    final updatedHeading = repo.updateHeading(heading.id, title: 'Section 1B');
+    expect(updatedHeading.syncVersion, 2);
+    repo.deleteHeading(heading.id);
+    final deletedHeadingVer =
+        (db.raw.select('SELECT sync_version FROM headings WHERE id = ?;', [heading.id]).single['sync_version'] as num)
+            .toInt();
+    expect(deletedHeadingVer, 3);
+
+    final task = repo.createTask(title: 'Checklist host', projectId: project.id, checklistTitles: ['Step 1']);
+    final item = task.checklistItems.single;
+    expect(item.syncVersion, 1);
+    repo.updateChecklistItem(item.id, completed: true);
+    final updatedItem = repo.getTask(task.id)!.checklistItems.single;
+    expect(updatedItem.syncVersion, 2);
+    repo.deleteChecklistItem(item.id);
+    final deletedItemVer =
+        (db.raw.select('SELECT sync_version FROM checklist_items WHERE id = ?;', [item.id]).single['sync_version']
+                as num)
+            .toInt();
+    expect(deletedItemVer, 3);
+
+    final parentTag = repo.createTag(name: 'ParentTag');
+    final childTag = repo.createTag(name: 'ChildTag', parentId: parentTag.id);
+    expect(parentTag.syncVersion, 1);
+    expect(childTag.syncVersion, 1);
+    repo.deleteTag(parentTag.id);
+    final childAfterParentDelete = repo.getTag(childTag.id)!;
+    expect(childAfterParentDelete.parentId, isNull);
+    expect(childAfterParentDelete.syncVersion, 2);
+    final deletedParentVer =
+        (db.raw.select('SELECT sync_version FROM tags WHERE id = ?;', [parentTag.id]).single['sync_version'] as num)
+            .toInt();
+    expect(deletedParentVer, 2);
+
+    // JSON export/fromJson handles both v2 syncVersion and legacy entries lacking it.
+    final exported = ExportService(repo).exportJson();
+    expect(exported, contains('"syncVersion"'));
+    final legacyHeading = Heading.fromJson({
+      'id': 'h-legacy',
+      'projectId': 'p-legacy',
+      'title': 'Legacy',
+      'createdAt': '2026-12-27T00:00:00.000Z',
+      'updatedAt': '2026-12-27T00:00:00.000Z',
+    });
+    expect(legacyHeading.syncVersion, 1);
+  });
+
+  // REQ-0026
+  test('Opening legacy v1 DB migrates headings, checklist_items, and tags to sync_version idempotently', () {
+    final tempDir = Directory.systemTemp.createTempSync('serene_agenda_mig_');
+    addTearDown(() => tempDir.deleteSync(recursive: true));
+    final dbPath = '${tempDir.path}/legacy_v1.db';
+
+    final raw = sqlite3.open(dbPath);
+    raw.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);");
+    raw.execute("INSERT INTO schema_meta (key, value) VALUES ('schema_version', '1');");
+    raw.execute(
+      "CREATE TABLE projects (id TEXT PRIMARY KEY, area_id TEXT, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', schedule_bucket TEXT NOT NULL DEFAULT 'anytime', start_date TEXT, deadline TEXT, completed_at TEXT, trashed_at TEXT, sort_order INTEGER NOT NULL DEFAULT 0, is_repeating_template INTEGER NOT NULL DEFAULT 0, repeating_template_id TEXT, recurrence_rule_json TEXT, recurrence_paused INTEGER NOT NULL DEFAULT 0, next_occurrence_date TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, sync_version INTEGER NOT NULL DEFAULT 1);",
+    );
+    raw.execute(
+      "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', area_id TEXT, project_id TEXT, heading_id TEXT, schedule_bucket TEXT NOT NULL DEFAULT 'inbox', start_date TEXT, reminder_at TEXT, reminder_snoozed_until TEXT, deadline TEXT, estimated_minutes INTEGER, completed_at TEXT, trashed_at TEXT, logged_at TEXT, sort_order INTEGER NOT NULL DEFAULT 0, today_sort_order INTEGER NOT NULL DEFAULT 0, is_repeating_template INTEGER NOT NULL DEFAULT 0, repeating_template_id TEXT, recurrence_rule_json TEXT, recurrence_paused INTEGER NOT NULL DEFAULT 0, next_occurrence_date TEXT, recurrence_exception_date TEXT, ai_metadata_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, sync_version INTEGER NOT NULL DEFAULT 1);",
+    );
+    raw.execute(
+      'CREATE TABLE headings (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, title TEXT NOT NULL, collapsed INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);',
+    );
+    raw.execute(
+      'CREATE TABLE checklist_items (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, title TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0, canceled INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);',
+    );
+    raw.execute(
+      'CREATE TABLE tags (id TEXT PRIMARY KEY, name TEXT NOT NULL, parent_id TEXT, shortcut TEXT, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);',
+    );
+    raw.execute(
+      "INSERT INTO projects (id, title, created_at, updated_at) VALUES ('p1', 'Legacy PJ', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');",
+    );
+    raw.execute(
+      "INSERT INTO headings (id, project_id, title, created_at, updated_at) VALUES ('h1', 'p1', 'Legacy H', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');",
+    );
+    raw.execute(
+      "INSERT INTO tasks (id, title, project_id, created_at, updated_at) VALUES ('t1', 'Legacy T', 'p1', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');",
+    );
+    raw.execute(
+      "INSERT INTO checklist_items (id, task_id, title, created_at, updated_at) VALUES ('c1', 't1', 'Legacy C', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');",
+    );
+    raw.execute(
+      "INSERT INTO tags (id, name, created_at, updated_at) VALUES ('g1', 'LegacyTag', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');",
+    );
+    raw.dispose();
+
+    final migrated = SereneAgendaDatabase.openFile(dbPath);
+    expect(
+      migrated.raw.select("SELECT value FROM schema_meta WHERE key = 'schema_version';").single['value'],
+      '2',
+    );
+    expect(
+      migrated.raw.select("SELECT title, sync_version FROM headings WHERE id = 'h1';").single['sync_version'],
+      1,
+    );
+    expect(
+      migrated.raw.select("SELECT title, sync_version FROM checklist_items WHERE id = 'c1';").single['sync_version'],
+      1,
+    );
+    expect(
+      migrated.raw.select("SELECT name, sync_version FROM tags WHERE id = 'g1';").single['sync_version'],
+      1,
+    );
+    migrated.close();
+
+    // Reopening must be idempotent without errors or data loss.
+    final reopened = SereneAgendaDatabase.openFile(dbPath);
+    expect(
+      reopened.raw.select("SELECT title FROM headings WHERE id = 'h1';").single['title'],
+      'Legacy H',
+    );
+    expect(
+      reopened.raw.select("SELECT title FROM checklist_items WHERE id = 'c1';").single['title'],
+      'Legacy C',
+    );
+    expect(
+      reopened.raw.select("SELECT name FROM tags WHERE id = 'g1';").single['name'],
+      'LegacyTag',
+    );
+    reopened.close();
   });
 }
