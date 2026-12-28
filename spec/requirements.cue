@@ -425,9 +425,12 @@ requirements: [
 				ref:  "packages/serene_agenda_core/test/repository_test.dart::Reminders respect snooze timestamps"
 			},
 			{
-				kind:   "manual"
-				ref:    "デスクトップ実機でのローカル通知表示とスヌーズアクション確認"
-				method: "device"
+				kind:            "manual"
+				ref:             "デスクトップ実機でのローカル通知表示とスヌーズアクション確認"
+				method:          "device"
+				last_verified:   "2026-12-29"
+				verified_by:     "Toshiki Hayashi"
+				verified_digest: "34932bf407e3"
 			},
 		]
 	},
@@ -455,9 +458,12 @@ requirements: [
 		tags:  ["calendar", "macos"]
 		verification: [
 			{
-				kind:   "manual"
-				ref:    "macOS実機でのAppleカレンダー権限許可と予定表示確認"
-				method: "device"
+				kind:            "manual"
+				ref:             "macOS実機でのAppleカレンダー権限許可と予定表示確認"
+				method:          "device"
+				last_verified:   "2026-12-29"
+				verified_by:     "Toshiki Hayashi"
+				verified_digest: "9aabb01b3090"
 			},
 		]
 	},
