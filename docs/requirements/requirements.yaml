@@ -335,6 +335,9 @@ requirements:
       - kind: manual
         ref: デスクトップ実機でのローカル通知表示とスヌーズアクション確認
         method: device
+        last_verified: "2026-12-29"
+        verified_by: Toshiki Hayashi
+        verified_digest: 34932bf407e3
   - id: REQ-0015
     title: macOS EventKit読み取り専用ミラー
     statement: macOS上でAppleカレンダー同期が要求された時、システムはSwiftのEventKitブリッジ（`dev.windschord.serene_agenda/eventkit`）経由でmacOS 14以降の`requestFullAccessToEvents`とmacOS 13互換の`requestAccess`の両方を用いて権限を取得し、カレンダーイベントを読み取り専用で同期しなければならない
@@ -359,6 +362,9 @@ requirements:
       - kind: manual
         ref: macOS実機でのAppleカレンダー権限許可と予定表示確認
         method: device
+        last_verified: "2026-12-29"
+        verified_by: Toshiki Hayashi
+        verified_digest: 9aabb01b3090
   - id: REQ-0016
     title: Windows向けMicrosoft Graph OAuth 2.0 PKCE連携
     statement: Windows環境で新しいOutlookカレンダーと同期する時、システムはMicrosoft Graph APIとOAuth 2.0 PKCE（S256）および`127.0.0.1`の一時ループバックサーバーを用いて認証し、カレンダーイベントを読み取り専用で取得しなければならない
