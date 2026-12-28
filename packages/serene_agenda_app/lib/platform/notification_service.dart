@@ -49,6 +49,7 @@ class NotificationService {
           appName: 'Serene Agenda',
           appUserModelId: 'dev.windschord.sereneagenda.desktop',
           guid: '9a2d7c41-4a7f-4b9f-9f0c-8f0c857d3b21',
+          groupName: 'SereneAgenda',
         ),
         linux: LinuxInitializationSettings(
           defaultActionName: '開く',
@@ -56,7 +57,7 @@ class NotificationService {
       );
 
       await _plugin.initialize(
-        settings,
+        settings: settings,
         onDidReceiveNotificationResponse: (response) {
           final taskId = response.payload;
           final actionId = response.actionId;
@@ -110,10 +111,10 @@ class NotificationService {
           ? task.notes.trim()
           : (task.deadline != null ? '締切: ${task.deadline!.toJapaneseLabel()}' : '着手時刻になりました');
       await _plugin.show(
-        task.id.hashCode & 0x7fffffff,
-        task.title,
-        body,
-        details,
+        id: task.id.hashCode & 0x7fffffff,
+        title: task.title,
+        body: body,
+        notificationDetails: details,
         payload: task.id,
       );
     } catch (_) {
