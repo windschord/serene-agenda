@@ -4,29 +4,10 @@
 
 | 分類 | 対象 | 内容 |
 |------|------|------|
-| 要求の確定待ち | REQ-0001 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0002 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0003 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0004 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0005 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0006 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0007 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0008 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0009 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0010 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0011 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0012 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0013 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0014 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0015 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0016 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0017 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0018 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0019 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0020 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0021 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0022 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0023 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0024 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0025 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0026 | draft のまま。active にするか判断が必要 |
+| 検証手段の確認 | REQ-0004 | review(MarkdownNoteEditorのインライン編集・プレビュー切替確認) 形だけでなく、要求を確かめる手段になっているか |
+| 未確認 | REQ-0014 | manual(デスクトップ実機でのローカル通知表示とスヌーズアクション確認, device) 未確認 |
+| 未確認 | REQ-0015 | manual(macOS実機でのAppleカレンダー権限許可と予定表示確認, device) 未確認 |
+| 検証手段の確認 | REQ-0022 | review(CIのSecurity auditステップ（package.json / package-lock.json / node_modulesの不在検査）) 形だけでなく、要求を確かめる手段になっているか |
+| 検証手段の確認 | REQ-0024 | review(secure_secret_store.dartとapp_settings書き込み箇所の監査) 形だけでなく、要求を確かめる手段になっているか |
+| 検証手段の確認 | REQ-0025 | review(schema.dartおよびserene_agenda_repository.dartのSQL監査) 形だけでなく、要求を確かめる手段になっているか |
+| 検証手段の確認 | REQ-0026 | review(packages/serene_agenda_core/lib/src/db/schema.dartの構造確認) 形だけでなく、要求を確かめる手段になっているか |

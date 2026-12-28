@@ -27,11 +27,15 @@
 ```text
 serene-agenda/
 ├── AGENTS.md                      # 開発・SDD 運用規約
+├── spec/                          # 要求正本（CUE v0.18.1: schema.cue / requirements.cue）
 ├── docs/
 │   ├── SPECIFICATION.md           # 詳細仕様・アーキテクチャ概要
-│   └── requirements/              # 要求レジストリ（YAML 正本 + generated/）
+│   └── requirements/              # glossary.yaml + 生成物（requirements.yaml / generated/）
 ├── scripts/                       # reqctl.py / pr_checks.py
-├── .github/workflows/build.yml    # macOS / Windows / Linux CI ビルド
+├── .github/
+│   ├── workflows/                 # build.yml / quality-gates.yml / pr-checks.yml
+│   ├── ISSUE_TEMPLATE/            # 要求提案・実機検証テンプレート
+│   └── PULL_REQUEST_TEMPLATE.md   # 作業時チェック付き PR テンプレート
 └── packages/
     ├── serene_agenda_core/               # 純 Dart コアエンジン（DB・定期・NLP・カレンダー・AI・MCP）
     │   └── bin/serene_agenda_mcp_server.dart

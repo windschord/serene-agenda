@@ -15,8 +15,8 @@
 - **1フェーズ1応答の原則**: 1つのサブスキル工程（要求管理 / タスク計画 / 実装 / トラブル分析）が完了するごとに結果を報告し、ユーザーの承認を得てから次の工程へ進む。
 - **テンプレート・リファレンスの遅延読み込み**: 事前に一括で読まず、使用する直前に必要な1ファイルのみ読む。
 - **進捗の可視化**: 各サブスキル実行時は `[<スキル名>] ステップ X/Y: ...` の形式で進捗を示す。
-- **永続化対象**: リポジトリに永続化するのは `docs/requirements/`（要求・ユーザーストーリー・理由・用語集・自動生成物）のみ。設計書（`docs/sdd/design/` 等）は作成せず、実装時の設計ノートは PR 本文へ記載する。
-- **現在の正本方式**: **YAML 直接管理モード**（`docs/requirements/glossary.yaml` および `docs/requirements/<ドメイン>.yaml` が正本）。`docs/requirements/generated/` は `reqctl.py generate` による自動生成物のため手編集しない。将来 CUE（`spec/`）へ移行する場合はユーザー合意のうえで行う。
+- **永続化対象**: リポジトリに永続化するのは `spec/`（CUE 正本）および `docs/requirements/`（`glossary.yaml`・生成物 `requirements.yaml`・`generated/`）のみ。設計書（`docs/sdd/design/` 等）は作成せず、実装時の設計ノートは PR 本文へ記載する。
+- **現在の正本方式**: **CUE 正本モード**（`spec/schema.cue` および `spec/requirements.cue` が唯一の正本。`docs/requirements/requirements.yaml` と `docs/requirements/generated/` は生成物のため手編集しない。`cue` は CI と同じ `v0.18.1` を使用する）。
 - **タスク管理**: デフォルトは GitHub Issues（`label:sdd:task`）。ユーザーが明示的に希望した場合のみ `docs/sdd/tasks/` を使用する。
 - **不具合・テスト失敗時**: `sdd-troubleshooting` に従い、推測に基づく修正を禁止し、根本原因の特定と仕様照合を経て承認後に修正する。
 - **承認必須ゲート**: 要求の変更・廃止・置換、`conflicts_with` の許容判断、`priority` の変更、品質ゲートの変更、ブランチ保護の変更、`human-review` の最終承認、リリース用 PR のマージはユーザー承認を得る。
@@ -28,7 +28,8 @@
 | `CLAUDE.md` | 本ファイル `AGENTS.md` |
 | `mcp__github__*` | `gh` CLI（必要に応じて `gh api` REST フォールバック） |
 | `Agent tool`（並列調査・作業） | `invoke_subagent`（本リモート環境では `workspace: inherit` のみ） |
-| `reqctl.py` / `pr_checks.py` 実行 | PyYAML が入った Python を使用（例: `/usr/bin/python3 scripts/reqctl.py validate --strict --check-tests`） |
+| `cue`（`v0.18.1`） | `cue`（未登録の場合は `~/.local/bin/cue`） |
+| `reqctl.py` / `pr_checks.py` 実行 | PyYAML が入った Python を使用（例: `/usr/bin/python3 scripts/reqctl.py validate --check-tests`） |
 
 ### コードベース調査（`graphify`）
 
@@ -39,9 +40,13 @@
 ## 3. コマンド早見表
 
 ```bash
-# 要求レジストリの検証・生成・統計
-/usr/bin/python3 scripts/reqctl.py validate --strict --check-tests
+# 要求正本（CUE v0.18.1）の検証・YAML書き出し・トレース・生成
+cue vet -c ./spec/...
+cue export ./spec --out yaml > docs/requirements/requirements.yaml
+/usr/bin/python3 scripts/reqctl.py validate --check-tests
 /usr/bin/python3 scripts/reqctl.py generate
+/usr/bin/python3 scripts/reqctl.py trace
+/usr/bin/python3 scripts/reqctl.py human-review --check --allow-unconfirmed
 /usr/bin/python3 scripts/reqctl.py stats
 
 # コアエンジン

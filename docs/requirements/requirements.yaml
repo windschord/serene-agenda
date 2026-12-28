@@ -1,0 +1,636 @@
+requirements:
+  - id: REQ-0001
+    title: GTD階層構造と階層タグ継承
+    statement: タスク・プロジェクト・エリアを管理する時、システムはエリア・プロジェクト・見出し・タスク・チェックリストの階層と、親タグを含む階層タグ絞り込みおよびエリア・プロジェクトからのタグ継承を提供しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-001
+    rationale:
+      why: 責任領域から最小実行単位までの見通しを保ち、タグ絞り込みの漏れを防ぐため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - エリア
+      - プロジェクト
+      - 見出し
+      - タスク
+      - チェックリスト
+      - 階層タグ
+    tags:
+      - tasks
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::Project progress excludes canceled tasks and supports headings and tag inheritance
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::Sidebar navigation switches views and opens Project detail with headings
+  - id: REQ-0002
+    title: プロジェクト進捗の円形プログレス表示
+    statement: プロジェクトを表示する時、システムはキャンセル済みタスクを分母・分子から除外した完了数と総数の比率を円形プログレスパイとしてサイドバーとヘッダーに描画しなければならない
+    type: functional
+    status: active
+    priority: should
+    stories:
+      - US-001
+    rationale:
+      why: 中止した作業によって達成率が歪まず、残作業に対する正確な進捗を把握するため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - プロジェクト
+      - タスク
+    tags:
+      - tasks
+      - ui
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::Project progress excludes canceled tasks and supports headings and tag inheritance
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::Expanding TaskCard allows adding checklist item and completing task
+  - id: REQ-0003
+    title: 組み込みスマートリストとToday表示切替
+    statement: 一覧ビューを表示する時、システムはInbox・Today（今夜区分を含む）・Upcoming・Anytime・Someday・Logbook・Trash・Repeatingのスマートリストを提供し、Todayではプロジェクト別グループ表示へ切り替え可能にしなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-002
+    rationale:
+      why: GTDの収集・整理・今日実行・将来保留・振り返りの各段階へ即時アクセスするため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - スマートリスト
+      - タスク
+      - プロジェクト
+    tags:
+      - tasks
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::Smart lists follow GTD semantics (Today, This Evening, Deadline, Anytime, Someday)
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::Today view displays seeded calendar events, daytime tasks, and This Evening
+  - id: REQ-0004
+    title: Markdownメモ編集とプレビュー切替
+    statement: タスクまたはプロジェクトのメモを編集する時、システムは太字・斜体・強調（`::強調::`）・箇条書きのMarkdown書式のインライン編集とプレビュー切替を提供しなければならない
+    type: functional
+    status: active
+    priority: should
+    stories:
+      - US-002
+    rationale:
+      why: 作業背景や手順の要点を視認性を保って記録し、別エディタへの移動を減らすため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - タスク
+      - プロジェクト
+    tags:
+      - tasks
+      - ui
+    verification:
+      - kind: review
+        ref: MarkdownNoteEditorのインライン編集・プレビュー切替確認
+  - id: REQ-0005
+    title: クイック検索（Quick Find）
+    statement: ユーザーがクイック検索（`Cmd/Ctrl+K` または `Cmd/Ctrl+F`）を実行した時、システムはタスク・メモ・チェックリスト・見出し・プロジェクト・エリア・タグを横断検索して該当先へ遷移しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-002
+    rationale:
+      why: タスク総数が増加してもキーボード操作のみで対象項目へ到達するため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - タスク
+      - チェックリスト
+      - 見出し
+      - プロジェクト
+      - エリア
+      - 階層タグ
+    tags:
+      - tasks
+      - ui
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::Quick Find searches tasks, notes, checklists, headings, projects, areas, tags
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::QuickEntryDialog creates a task and QuickFindDialog navigates to a project
+  - id: REQ-0006
+    title: クイック追加とキーボードショートカット
+    statement: ユーザーがキーボードショートカット（`Cmd/Ctrl+N`・`Cmd/Ctrl+S`・`Cmd/Ctrl+Shift+A`・`Cmd/Ctrl+1..6`・`Esc`）を入力した時、システムはクイック追加（ブレインダンプを含む）・開始日とリマインダー設定・AIアシスタント開閉・スマートリスト切替・カード閉じを実行しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-002
+    rationale:
+      why: マウス操作を挟まずに思考の捕捉と画面遷移を完結させるため
+      source: README.md / home_shell.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - タスク
+      - 開始日
+      - リマインダー
+      - スマートリスト
+    tags:
+      - tasks
+      - ui
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::QuickEntryDialog creates a task and QuickFindDialog navigates to a project
+  - id: REQ-0007
+    title: ゴミ箱・復元・完全削除とLogbook
+    statement: タスクを削除・復元・完了した時、システムはゴミ箱への退避・復元・ゴミ箱を空にする完全削除および完了履歴のLogbook記録を実行しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-002
+    rationale:
+      why: 誤削除からの復旧可能性と、完了済み作業の振り返り記録を両立するため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - タスク
+      - スマートリスト
+    tags:
+      - tasks
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::Trash, restore, emptyTrash, and logbook work properly
+  - id: REQ-0008
+    title: JSONバックアップ復元とMarkdownエクスポート
+    statement: ユーザーがバックアップまたはエクスポートを実行した時、システムは全データを往復復元可能なJSON形式で書き出し・読み込みでき、閲覧用のMarkdown形式で出力しなければならない
+    type: functional
+    status: active
+    priority: should
+    stories:
+      - US-002
+    rationale:
+      why: ローカルファースト運用におけるデータ保全と、特定アプリへのロックイン回避のため
+      source: ai_mcp_export_test.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - タスク
+      - プロジェクト
+    tags:
+      - tasks
+      - export
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/ai_mcp_export_test.dart::ExportService round-trips JSON backup and produces Markdown export
+  - id: REQ-0009
+    title: 開始日と締切の分離および日英自然言語入力
+    statement: ユーザーが日付・時刻を入力する時、システムは開始日と締切をタイムゾーン非依存の`YYYY-MM-DD`形式で分離保持し、日本語および英語の自然言語表現を開始日・時刻へ解析しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-003
+    rationale:
+      why: 移動や時差による日付ずれを防ぎ、着手予定と最終期日を混同せずに計画するため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - 開始日
+      - 締切
+      - タスク
+    tags:
+      - schedule
+      - nlp
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/nlp_test.dart::Japanese relative dates and times parse accurately
+      - kind: test
+        ref: packages/serene_agenda_core/test/nlp_test.dart::English relative dates and times parse accurately
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::WhenPopoverDialog previews Japanese natural language and returns start date and reminder
+  - id: REQ-0010
+    title: 定期的（Regularly）ルールと事前表示
+    statement: 定期的ルールを持つテンプレートを評価する時、システムは毎日・複数曜日指定・月末・第N曜日・うるう年補正の次回日を算出し、`appearDate = nominalDate - daysEarlier`が今日以前であればコピーを生成して、`addDeadline`が有効な場合は締切に`nominalDate`を設定しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-004
+    rationale:
+      why: 月末や祝日近辺の定例業務を期日前に余裕を持ってTodayへ出現させるため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - 定期ルール
+      - 締切
+      - タスク
+    tags:
+      - schedule
+      - recurrence
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/recurrence_test.dart::computeNextNominalDate handles multi-weekday weekly, month-end, nth-weekday, and leap years
+      - kind: test
+        ref: packages/serene_agenda_core/test/recurrence_test.dart::daysEarlier spawns copy early with deadline set to nominal date and reminder time
+  - id: REQ-0011
+    title: 完了後（After Completion）定期ルール
+    statement: 完了後基準の定期ルールを持つテンプレートを処理する時、システムは未完了コピーを同時に最大1件のみ保持し、完了日時を基準に次回予定日を計算しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-004
+    rationale:
+      why: 掃除や点検のように実施間隔を保ちたいタスクが未完了のまま増殖するのを防ぐため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - 定期ルール
+      - タスク
+    tags:
+      - schedule
+      - recurrence
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/recurrence_test.dart::afterCompletion creates single copy and advances next date from completion date
+  - id: REQ-0012
+    title: 早期完了・例外移動・ルール更新の制御
+    statement: 定期的ルールから生成されたコピーを早期完了または日付変更する時、システムは早期完了で親テンプレートの次回予定日を変更せず、日付変更時には「今回のみ変更（例外）」と「定期ルールを更新」の選択肢を提示しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-004
+    rationale:
+      why: 一時的な予定変更が将来の定期リズムを意図せず破壊する事態を防ぐため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - 定期ルール
+      - タスク
+    tags:
+      - schedule
+      - recurrence
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/recurrence_test.dart::Rescheduling regular repeating copy supports Make Exception vs Update Rule
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::RescheduleRepeatingDialog returns Make Exception or Update Rule
+  - id: REQ-0013
+    title: 定期プロジェクトの一括複製
+    statement: 定期プロジェクトの生成条件を満たした時、システムは親テンプレートの見出し・タスク・チェックリスト一式を複製して新規プロジェクトを作成しなければならない
+    type: functional
+    status: active
+    priority: should
+    stories:
+      - US-004
+    rationale:
+      why: 月次決算や週次リリース手順のような複数ステップの定例作業を再構築せずに開始するため
+      source: docs/SPECIFICATION.md（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - 定期ルール
+      - プロジェクト
+      - 見出し
+      - タスク
+      - チェックリスト
+    tags:
+      - schedule
+      - recurrence
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/recurrence_test.dart::Repeating project clones headings, tasks, and checklists
+  - id: REQ-0014
+    title: 30秒ポーリングのリマインダー通知とスヌーズ
+    statement: リマインダー時刻が設定されたタスクを監視する時、システムは30秒間隔で期限到来を判定してOSローカル通知を発行し、15分後・1時間後・翌日9:00のスヌーズ設定時刻まで再通知を抑止しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-003
+    rationale:
+      why: 開始時刻を逃さずに通知しつつ、今すぐ着手できない場合は意図的に再通知させるため
+      source: docs/SPECIFICATION.md / notification_service.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - リマインダー
+      - 開始日
+      - タスク
+    tags:
+      - schedule
+      - notifications
+    measures:
+      - subject: schedule.reminder.poll_interval
+        op: ==
+        value: 30
+        unit: s
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::Reminders respect snooze timestamps
+      - kind: manual
+        ref: デスクトップ実機でのローカル通知表示とスヌーズアクション確認
+        method: device
+  - id: REQ-0015
+    title: macOS EventKit読み取り専用ミラー
+    statement: macOS上でAppleカレンダー同期が要求された時、システムはSwiftのEventKitブリッジ（`dev.windschord.serene_agenda/eventkit`）経由でmacOS 14以降の`requestFullAccessToEvents`とmacOS 13互換の`requestAccess`の両方を用いて権限を取得し、カレンダーイベントを読み取り専用で同期しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-005
+    rationale:
+      why: macOS標準カレンダーの予定を外部クラウドへ送信せずにローカル完結で参照するため
+      source: docs/SPECIFICATION.md / MainFlutterWindow.swift（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    asserts:
+      - key: calendar.provider
+        value: eventkit
+    terms:
+      - カレンダーイベント
+    tags:
+      - calendar
+      - macos
+    verification:
+      - kind: manual
+        ref: macOS実機でのAppleカレンダー権限許可と予定表示確認
+        method: device
+  - id: REQ-0016
+    title: Windows向けMicrosoft Graph OAuth 2.0 PKCE連携
+    statement: Windows環境で新しいOutlookカレンダーと同期する時、システムはMicrosoft Graph APIとOAuth 2.0 PKCE（S256）および`127.0.0.1`の一時ループバックサーバーを用いて認証し、カレンダーイベントを読み取り専用で取得しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-005
+    rationale:
+      why: 新しいOutlook for Windowsにはローカル予定取得用の公式OS APIが存在せず、PKCEで安全に認証する必要があるため
+      source: docs/SPECIFICATION.md / microsoft_graph_provider.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    asserts:
+      - key: calendar.provider
+        value: microsoft_graph
+    terms:
+      - カレンダーイベント
+    tags:
+      - calendar
+      - windows
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/calendar_test.dart::MicrosoftGraphCalendarProvider handles PKCE, listCalendars, and calendarView pagination
+  - id: REQ-0017
+    title: ICS購読・ローカルファイルおよびCalDAV連携
+    statement: ユーザーがMicrosoftアカウントを使わずに外部カレンダーを登録した時、システムはICS購読URL・ローカル`.ics`ファイル（折り畳み・エスケープ・終日予定・`RRULE`・`EXDATE`展開に対応）およびCalDAV（`REPORT calendar-query`）からカレンダーイベントを読み取り専用で取り込まなければならない
+    type: functional
+    status: active
+    priority: should
+    stories:
+      - US-005
+    rationale:
+      why: Google・iCloud・Nextcloud等の多様なカレンダーや閉域利用をベンダーロックインなしで支援するため
+      source: docs/SPECIFICATION.md / calendar_test.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    asserts:
+      - key: calendar.provider
+        value: ics_caldav
+    terms:
+      - カレンダーイベント
+    tags:
+      - calendar
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/calendar_test.dart::IcsParser handles folding, escaping, all-day events, RRULE, and EXDATE
+      - kind: test
+        ref: packages/serene_agenda_core/test/calendar_test.dart::CalDavCalendarProvider parses REPORT calendar-data XML
+  - id: REQ-0018
+    title: アプリ内蔵AI-Native GTDワークフロー
+    statement: ユーザーがAIアシスタントを起動した時、システムはInboxトリアージ・ブレインダンプ分解・プロジェクト分解・カレンダー空き時間連動の日次計画・週次レビュー診断の各ワークフローの提案を生成し、ユーザー確認後に適用しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-006
+    rationale:
+      why: 単なるタスク置き場にとどまらず、GTDの整理・計画・振り返りの判断負荷を下げるため
+      source: docs/SPECIFICATION.md / ai_mcp_export_test.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - タスク
+      - プロジェクト
+      - カレンダーイベント
+    tags:
+      - ai
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/ai_mcp_export_test.dart::AiGtdService offline workflows triage inbox, clarify brain dump, plan today, and breakdown project
+      - kind: test
+        ref: packages/serene_agenda_app/test/widget_test.dart::AI Assistant drawer runs Inbox triage and applies proposal
+  - id: REQ-0019
+    title: オフライン既定と選択可能なLLMプロバイダー
+    statement: AI処理を実行する時、システムは既定でAPIキー不要かつ外部通信ゼロのオフラインローカル解析を使用し、ユーザー設定時のみAnthropic Claude・OpenAI互換API・Google Gemini・ローカルOllama（既定`http://127.0.0.1:11434`）へ接続しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-006
+    rationale:
+      why: 外部送信を強制せず、利用者のセキュリティ方針やコストに応じて処理先を選べるようにするため
+      source: docs/SPECIFICATION.md / ollama_provider.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    asserts:
+      - key: ai.backend
+        value: offline_byok_ollama
+    tags:
+      - ai
+      - privacy
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/ai_mcp_export_test.dart::AiGtdService offline workflows triage inbox, clarify brain dump, plan today, and breakdown project
+      - kind: test
+        ref: packages/serene_agenda_core/test/ai_mcp_export_test.dart::Claude, OpenAI, Gemini, and Ollama providers parse fenced JSON responses
+  - id: REQ-0020
+    title: ローカルstdio MCPサーバー（13ツール）
+    statement: 外部AIクライアントが`serene-agenda-mcp`へstdio経由で接続した時、システムはJSON-RPC 2.0プロトコルで`list_view`・`list_areas`・`list_projects`・`get_project_detail`・`search_tasks`・`create_task`・`update_task`・`complete_task`・`cancel_task`・`move_task`・`create_project_with_plan`・`list_calendar_events`・`get_gtd_review_summary`の13ツールを提供しなければならない
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-007
+    rationale:
+      why: ネットワークポートを開かずにデスクトップAIクライアントからローカルタスクDBを安全に操作するため
+      source: docs/SPECIFICATION.md / mcp_server.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - ローカルMCPサーバー
+      - タスク
+      - エリア
+      - プロジェクト
+      - カレンダーイベント
+    tags:
+      - mcp
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/ai_mcp_export_test.dart::SereneAgendaMcpServer handles initialize, tools/list, create_task, and list_view
+  - id: REQ-0021
+    title: 任意ローカルHTTP MCPサーバーの防御制御
+    statement: 'ローカルHTTP MCPサーバーを利用する時、システムは既定値を無効（OFF）とし、有効化時もバインド先を`127.0.0.1`に限定し、`Authorization: Bearer`トークンの定数時間比較による検証および非ローカル`Origin`ヘッダの拒否を行わなければならない'
+    type: functional
+    status: active
+    priority: must
+    stories:
+      - US-007
+    rationale:
+      why: DNS Rebinding・CSRF・LAN上の第三者からの無認証操作を防止するため
+      source: docs/SPECIFICATION.md / mcp_http_server.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    terms:
+      - ローカルMCPサーバー
+    tags:
+      - mcp
+      - security
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/ai_mcp_export_test.dart::SereneAgendaMcpHttpServer binds loopback, requires Bearer token, and blocks foreign Origin
+  - id: REQ-0022
+    title: Node.js・WebView不使用とFlutter/Dart単一スタック
+    statement: macOSおよびWindows向けアプリとビルド成果物を構成する時、システムはNode.js・npm・WebViewに依存してはならず、FlutterとDartのネイティブAOTバイナリ（macOS SwiftおよびWindows C++の最小ブリッジを含む）で動作しなければならない
+    type: constraint
+    status: active
+    priority: must
+    stories:
+      - US-008
+    rationale:
+      why: npmエコシステムのサプライチェーン攻撃面およびWebViewの攻撃面を排除するため
+      source: ユーザー要求（初回リクエスト） / .github/workflows/build.yml
+      decided_at: "2026-12-28"
+    asserts:
+      - key: platform.target_os
+        value: macos
+      - key: platform.target_os
+        value: windows
+    forbids:
+      - key: runtime.dependency
+        value: nodejs
+    tags:
+      - platform
+      - security
+    verification:
+      - kind: review
+        ref: CIのSecurity auditステップ（package.json / package-lock.json / node_modulesの不在検査）
+  - id: REQ-0023
+    title: SQLCipher AES-256暗号化と鍵形式検証
+    statement: データベースを開く時、システムは`PRAGMA cipher_version;`でSQLCipherの存在を確認し、`requireEncryption`が真の場合は平文フォールバックを拒否し、64文字の16進数鍵以外の暗号鍵を拒否しなければならない
+    type: constraint
+    status: active
+    priority: must
+    stories:
+      - US-008
+    rationale:
+      why: 端末紛失や他プロセスによるファイル読み取り時にタスク内容が平文露出しないようにするため
+      source: docs/SPECIFICATION.md / serene_agenda_database.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    tags:
+      - security
+      - storage
+    verification:
+      - kind: test
+        ref: packages/serene_agenda_core/test/repository_test.dart::SQLCipher key validation rejects malformed keys
+  - id: REQ-0024
+    title: 秘密情報のOSセキュアストレージ分離
+    statement: DB暗号化鍵・LLM APIキー・OAuthトークン・CalDAVパスワード・MCP Bearerトークンを保存する時、システムはそれらをSQLiteの`app_settings`へ書き込んではならず、OSセキュアストレージ（macOS Keychain / Windows Credential Manager / Linux libsecret）のみに保存しなければならない
+    type: constraint
+    status: active
+    priority: must
+    stories:
+      - US-008
+    rationale:
+      why: バックアップやDBファイル共有経路から認証情報や暗号鍵が流出するリスクを遮断するため
+      source: docs/SPECIFICATION.md / secure_secret_store.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    tags:
+      - security
+      - storage
+    verification:
+      - kind: review
+        ref: secure_secret_store.dartとapp_settings書き込み箇所の監査
+  - id: REQ-0025
+    title: プリペアドステートメントと単一引用符リテラル統一
+    statement: SQLクエリを発行する時、システムはプリペアドステートメントを使用し、`sqlcipher_flutter_libs`（`SQLITE_DQS=0`）互換のためSQL文字列リテラルを単一引用符で記述しなければならない
+    type: constraint
+    status: active
+    priority: must
+    stories:
+      - US-008
+    rationale:
+      why: SQLインジェクションを防止し、Windows/Linuxビルドで引用符解釈エラーが起きないようにするため
+      source: docs/SPECIFICATION.md / schema.dart（初期実装からの抽出）
+      decided_at: "2026-12-28"
+    tags:
+      - security
+      - storage
+    verification:
+      - kind: review
+        ref: schema.dartおよびserene_agenda_repository.dartのSQL監査
+  - id: REQ-0026
+    title: 将来同期対応のスキーマ構造
+    statement: ローカルDBスキーマを定義する時、システムは主要エンティティへUUID v4主キー・UTC ISO-8601の`created_at`と`updated_at`・ソフトデリート用`deleted_at`を備え、`areas`・`projects`・`tasks`へ`sync_version`を、削除追跡用に`tombstones`テーブルを保持しなければならない
+    type: constraint
+    status: active
+    priority: should
+    stories:
+      - US-008
+    rationale:
+      why: 将来のCRDTまたは差分クラウド同期を大規模なスキーマ破壊なしに導入できるようにするため
+      source: docs/SPECIFICATION.md / schema.dart（初期実装と照合して記載。headings/checklist_items/tagsのsync_version有無は要確認事項）
+      decided_at: "2026-12-28"
+    terms:
+      - エリア
+      - プロジェクト
+      - タスク
+    tags:
+      - storage
+      - sync
+    verification:
+      - kind: review
+        ref: packages/serene_agenda_core/lib/src/db/schema.dartの構造確認
+stories:
+  - id: US-001
+    as_a: GTDを実践するデスクトップユーザー
+    i_want: エリア・プロジェクト・見出し・タスク・チェックリスト・階層タグで作業を整理し、進捗を一目で把握したい
+    so_that: 責任領域ごとの全体像と次の具体的な行動を迷わず管理できる
+    status: active
+  - id: US-002
+    as_a: 日々のタスクを高速に捕捉・処理するユーザー
+    i_want: スマートリスト・クイック検索・クイック追加・Markdownメモ・バックアップを活用したい
+    so_that: 思いついた作業を逃さず記録し、必要なビューとデータへすぐ到達できる
+    status: active
+  - id: US-003
+    as_a: 期限と実行予定を厳密に管理するユーザー
+    i_want: 開始日と締切を別々に扱い、日本語・英語の自然言語入力とスヌーズ付きリマインダーを使いたい
+    so_that: タイムゾーン移動で日付がずれることなく、着手タイミングを逃さず動ける
+    status: active
+  - id: US-004
+    as_a: 習慣や定例業務を持つユーザー
+    i_want: 定期スケジュールと完了後基準の定期ルール、および定期プロジェクト複製を使いたい
+    so_that: 繰り返し作業を毎回手入力せず、例外移動や前倒し完了にも対応できる
+    status: active
+  - id: US-005
+    as_a: macOSまたはWindowsで予定とタスクを併用するユーザー
+    i_want: 既存のカレンダー予定を読み取り専用でアプリ内に表示したい
+    so_that: 空き時間を踏まえて無理のない日次計画を立てられる
+    status: active
+  - id: US-006
+    as_a: GTDの整理と計画をAIに支援してほしいユーザー
+    i_want: オフライン既定のまま、必要に応じてBYOKやローカルLLMを選び、Inbox整理・分解・日次計画・週次レビューを実行したい
+    so_that: プライバシーを保ちつつ認知負荷を下げて計画と振り返りを継続できる
+    status: active
+  - id: US-007
+    as_a: 外部AIデスクトップクライアントを利用するユーザー
+    i_want: 安全なローカルMCPサーバー経由でタスク・プロジェクト・カレンダーを参照および操作したい
+    so_that: 普段使うAI環境から自分のタスク管理データを一貫して扱える
+    status: active
+  - id: US-008
+    as_a: サプライチェーンリスクとデータ漏洩を重視するデスクトップユーザー
+    i_want: Node.jsやWebViewを含まない暗号化ローカルファーストアプリとしてmacOSとWindowsで利用したい
+    so_that: 外部依存の攻撃面と情報流出リスクを抑えて安心してタスクを預けられる
+    status: active

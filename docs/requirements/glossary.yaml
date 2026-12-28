@@ -1,6 +1,6 @@
 # 用語集と検査ポリシー
 # 配置: docs/requirements/glossary.yaml
-# 運用方式: YAML 直接管理モード（docs/requirements/<ドメイン>.yaml が正本）
+# 運用方式: CUE 正本モード（spec/requirements.cue が正本、docs/requirements/requirements.yaml は cue export 生成物）
 
 terms:
   - name: エリア
@@ -84,4 +84,4 @@ policy:
     - docs
     - scripts
   trace_inline_tests: false
-  canonical_files: []
+  canonical_files: [requirements.yaml]
