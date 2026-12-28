@@ -489,7 +489,7 @@ class SereneAgendaRepository {
     if (rows.isEmpty) throw StateError('Heading not found: $id');
     final existing = _mapHeading(rows.first);
     db.raw.execute(
-      'UPDATE headings SET title = ?, collapsed = ?, archived = ?, sort_order = ?, updated_at = ? WHERE id = ?;',
+      'UPDATE headings SET title = ?, collapsed = ?, archived = ?, sort_order = ?, updated_at = ?, sync_version = sync_version + 1 WHERE id = ?;',
       [
         title?.trim() ?? existing.title,
         (collapsed ?? existing.collapsed) ? 1 : 0,
@@ -506,7 +506,7 @@ class SereneAgendaRepository {
     final now = _nowIso();
     db.transaction(() {
       db.raw.execute('UPDATE tasks SET heading_id = NULL, updated_at = ? WHERE heading_id = ?;', [now, id]);
-      db.raw.execute('UPDATE headings SET deleted_at = ?, updated_at = ? WHERE id = ?;', [now, now, id]);
+      db.raw.execute('UPDATE headings SET deleted_at = ?, updated_at = ?, sync_version = sync_version + 1 WHERE id = ?;', [now, now, id]);
     });
   }
 
@@ -568,8 +568,8 @@ class SereneAgendaRepository {
   void deleteTag(String id) {
     final now = _nowIso();
     db.transaction(() {
-      db.raw.execute('UPDATE tags SET parent_id = NULL, updated_at = ? WHERE parent_id = ?;', [now, id]);
-      db.raw.execute('UPDATE tags SET deleted_at = ?, updated_at = ? WHERE id = ?;', [now, now, id]);
+      db.raw.execute('UPDATE tags SET parent_id = NULL, updated_at = ?, sync_version = sync_version + 1 WHERE parent_id = ?;', [now, id]);
+      db.raw.execute('UPDATE tags SET deleted_at = ?, updated_at = ?, sync_version = sync_version + 1 WHERE id = ?;', [now, now, id]);
       db.raw.execute('DELETE FROM task_tags WHERE tag_id = ?;', [id]);
       db.raw.execute('DELETE FROM project_tags WHERE tag_id = ?;', [id]);
       db.raw.execute('DELETE FROM area_tags WHERE tag_id = ?;', [id]);
@@ -867,7 +867,7 @@ class SereneAgendaRepository {
     final existing = _mapChecklistItem(rows.first);
     db.raw.execute(
       '''
-      UPDATE checklist_items SET title = ?, completed = ?, canceled = ?, sort_order = ?, updated_at = ?
+      UPDATE checklist_items SET title = ?, completed = ?, canceled = ?, sort_order = ?, updated_at = ?, sync_version = sync_version + 1
       WHERE id = ?;
       ''',
       [
@@ -884,7 +884,7 @@ class SereneAgendaRepository {
   void deleteChecklistItem(String itemId) {
     final now = _nowIso();
     db.raw.execute(
-      'UPDATE checklist_items SET deleted_at = ?, updated_at = ? WHERE id = ?;',
+      'UPDATE checklist_items SET deleted_at = ?, updated_at = ?, sync_version = sync_version + 1 WHERE id = ?;',
       [now, now, itemId],
     );
   }
@@ -1501,6 +1501,7 @@ class SereneAgendaRepository {
         createdAt: DateTime.parse(row['created_at'] as String),
         updatedAt: DateTime.parse(row['updated_at'] as String),
         deletedAt: row['deleted_at'] != null ? DateTime.parse(row['deleted_at'] as String) : null,
+        syncVersion: (row['sync_version'] as num?)?.toInt() ?? 1,
       );
 
   Tag _mapTag(Map<String, Object?> row) => Tag(
@@ -1512,6 +1513,7 @@ class SereneAgendaRepository {
         createdAt: DateTime.parse(row['created_at'] as String),
         updatedAt: DateTime.parse(row['updated_at'] as String),
         deletedAt: row['deleted_at'] != null ? DateTime.parse(row['deleted_at'] as String) : null,
+        syncVersion: (row['sync_version'] as num?)?.toInt() ?? 1,
       );
 
   ChecklistItem _mapChecklistItem(Map<String, Object?> row) => ChecklistItem(
@@ -1524,6 +1526,7 @@ class SereneAgendaRepository {
         createdAt: DateTime.parse(row['created_at'] as String),
         updatedAt: DateTime.parse(row['updated_at'] as String),
         deletedAt: row['deleted_at'] != null ? DateTime.parse(row['deleted_at'] as String) : null,
+        syncVersion: (row['sync_version'] as num?)?.toInt() ?? 1,
       );
 
   Task _mapTask(Map<String, Object?> row) {

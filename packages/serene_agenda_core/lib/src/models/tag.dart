@@ -8,6 +8,7 @@ class Tag {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final int syncVersion;
 
   const Tag({
     required this.id,
@@ -18,6 +19,7 @@ class Tag {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.syncVersion = 1,
   });
 
   Tag copyWith({
@@ -30,6 +32,7 @@ class Tag {
     DateTime? updatedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
+    int? syncVersion,
   }) {
     return Tag(
       id: id,
@@ -40,6 +43,7 @@ class Tag {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+      syncVersion: syncVersion ?? this.syncVersion,
     );
   }
 
@@ -52,6 +56,7 @@ class Tag {
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
+        'syncVersion': syncVersion,
       };
 
   factory Tag.fromJson(Map<String, dynamic> json) => Tag(
@@ -65,6 +70,7 @@ class Tag {
         deletedAt: json['deletedAt'] != null
             ? DateTime.parse(json['deletedAt'] as String)
             : null,
+        syncVersion: (json['syncVersion'] as num?)?.toInt() ?? 1,
       );
 
   @override

@@ -109,6 +109,8 @@ class SereneAgendaDatabase {
       db.execute(stmt);
     }
 
+    _migrateSchema(db);
+
     db.execute(
       'INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?);',
       ['schema_version', SereneAgendaSchema.currentVersion.toString()],
@@ -119,6 +121,18 @@ class SereneAgendaDatabase {
       isEncrypted: encrypted,
       filePath: filePath,
     );
+  }
+
+  // REQ-0026: Idempotent v1 -> v2 migration adding sync_version to headings, checklist_items, and tags.
+  static void _migrateSchema(Database db) {
+    for (final table in ['headings', 'checklist_items', 'tags']) {
+      final cols = db.select('PRAGMA table_info($table);').map((r) => r['name']).toSet();
+      if (!cols.contains('sync_version')) {
+        db.execute(
+          'ALTER TABLE $table ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 1;',
+        );
+      }
+    }
   }
 
   static bool _hasSqlCipher(Database db) {

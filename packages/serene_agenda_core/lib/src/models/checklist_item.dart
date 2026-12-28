@@ -9,6 +9,7 @@ class ChecklistItem {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final int syncVersion;
 
   const ChecklistItem({
     required this.id,
@@ -20,6 +21,7 @@ class ChecklistItem {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.syncVersion = 1,
   });
 
   ChecklistItem copyWith({
@@ -30,6 +32,7 @@ class ChecklistItem {
     DateTime? updatedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
+    int? syncVersion,
   }) {
     return ChecklistItem(
       id: id,
@@ -41,6 +44,7 @@ class ChecklistItem {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+      syncVersion: syncVersion ?? this.syncVersion,
     );
   }
 
@@ -54,6 +58,7 @@ class ChecklistItem {
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
+        'syncVersion': syncVersion,
       };
 
   factory ChecklistItem.fromJson(Map<String, dynamic> json) => ChecklistItem(
@@ -68,5 +73,6 @@ class ChecklistItem {
         deletedAt: json['deletedAt'] != null
             ? DateTime.parse(json['deletedAt'] as String)
             : null,
+        syncVersion: (json['syncVersion'] as num?)?.toInt() ?? 1,
       );
 }
