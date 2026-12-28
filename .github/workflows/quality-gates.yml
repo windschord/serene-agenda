@@ -1,0 +1,122 @@
+# 要求充足の品質ゲート（段1だけ先に実行し、通ったら段2〜4を並列で実行する）
+# spec/model/ を使わない構成のため stage5-formal は省いている。
+# ブランチ保護で stage1-spec〜stage4-acceptance と release-freeze、pr-checks.yml の pr-checks を必須チェックにする（human-review-nightly は除く）。
+name: quality-gates
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 17 * * *" # 毎晩（UTC 17:00 = 日本時間 翌2:00）に全体を検証する
+
+jobs:
+  stage1-spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cue-lang/setup-cue@v1.0.1
+        with: { version: "v0.18.1" } # 固定する（出力形式の変更で段2が落ちるのを防ぐ）
+      - run: cue vet -c ./spec/...
+
+  stage2-regenerate:
+    needs: stage1-spec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml
+      - uses: cue-lang/setup-cue@v1.0.1
+        with: { version: "v0.18.1" } # 固定する（出力形式の変更で段2が落ちるのを防ぐ）
+      - name: 要求の正本が spec/ だけであること（旧YAMLの残りを検出。サブフォルダと .yml も対象）
+        if: hashFiles('spec/*.cue') != ''
+        run: |
+          extra=$(find docs/requirements -path docs/requirements/generated -prune -o \( -name '*.yaml' -o -name '*.yml' \) -print 2>/dev/null \
+            | grep -v -e '^docs/requirements/requirements.yaml$' -e '^docs/requirements/glossary.yaml$' || true)
+          if [ -n "$extra" ]; then echo "spec/ 以外に要求YAMLがあります（削除してください）:"; echo "$extra"; exit 1; fi
+      - run: cue export ./spec --out yaml > docs/requirements/requirements.yaml
+      - run: python3 scripts/reqctl.py validate --check-tests
+      - run: python3 scripts/reqctl.py generate
+      - name: 生成物に差分がないこと（未コミットの新規ファイルも検出する）
+        run: |
+          for p in docs/requirements; do
+            [ -e "$p" ] && git add -N "$p"
+          done
+          git diff --exit-code HEAD -- docs/requirements
+
+  stage3-trace:
+    needs: stage1-spec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml
+      - uses: cue-lang/setup-cue@v1.0.1
+        with: { version: "v0.18.1" } # 固定する（出力形式の変更で段2が落ちるのを防ぐ）
+      - run: cue export ./spec --out yaml > docs/requirements/requirements.yaml
+      - run: python3 scripts/reqctl.py trace
+
+  stage4-acceptance:
+    needs: stage1-spec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Test serene_agenda_core
+        working-directory: packages/serene_agenda_core
+        run: |
+          dart pub get
+          dart test
+      - name: Test serene_agenda_app
+        working-directory: packages/serene_agenda_app
+        run: |
+          flutter pub get
+          flutter test
+
+  release-freeze:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nums=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=closed&labels=autorelease%3A%20pending&per_page=100" \
+            --jq '.[] | select(.pull_request != null) | .number')
+          shas=""
+          for n in $nums; do
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq 'select(.merged_at != null and .base.ref == "main") | .merge_commit_sha')
+            if [ -n "$sha" ]; then shas="${shas:+$shas }$sha"; fi
+          done
+          if [ -z "$shas" ]; then echo "止まっているリリースはありません"; exit 0; fi
+          fail=0
+          for sha in $shas; do
+            git fetch --no-tags --depth=1 origin "$sha"
+            git worktree add --detach "$RUNNER_TEMP/frozen-$sha" "$sha"
+            python3 scripts/reqctl.py release-freeze --base "$RUNNER_TEMP/frozen-$sha/docs/requirements" || fail=1
+          done
+          exit "$fail"
+
+  human-review-nightly:
+    if: github.event_name == 'schedule' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml
+      - run: python3 scripts/reqctl.py human-review --check --allow-unconfirmed
