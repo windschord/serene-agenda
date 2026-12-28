@@ -36,6 +36,7 @@ class ExportService {
               'collapsed': (r['collapsed'] as num) == 1,
               'archived': (r['archived'] as num) == 1,
               'sortOrder': r['sort_order'],
+              'syncVersion': r['sync_version'],
             },
           )
           .toList(),

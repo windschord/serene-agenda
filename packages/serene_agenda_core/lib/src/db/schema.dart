@@ -4,7 +4,7 @@
 /// All SQL string literals strictly use single quotes for compatibility with
 /// `sqlcipher_flutter_libs` (`SQLITE_DQS=0` on Windows/Linux).
 class SereneAgendaSchema {
-  static const int currentVersion = 1;
+  static const int currentVersion = 2;
 
   static const List<String> createStatements = [
     '''
@@ -58,7 +58,8 @@ class SereneAgendaSchema {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      deleted_at TEXT
+      deleted_at TEXT,
+      sync_version INTEGER NOT NULL DEFAULT 1
     );
     ''',
     '''
@@ -104,7 +105,8 @@ class SereneAgendaSchema {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      deleted_at TEXT
+      deleted_at TEXT,
+      sync_version INTEGER NOT NULL DEFAULT 1
     );
     ''',
     '''
@@ -116,7 +118,8 @@ class SereneAgendaSchema {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      deleted_at TEXT
+      deleted_at TEXT,
+      sync_version INTEGER NOT NULL DEFAULT 1
     );
     ''',
     '''

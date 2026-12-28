@@ -727,22 +727,26 @@ requirements: [
 	{
 		id:        "REQ-0026"
 		title:     "将来同期対応のスキーマ構造"
-		statement: "ローカルDBスキーマを定義する時、システムは主要エンティティへUUID v4主キー・UTC ISO-8601の`created_at`と`updated_at`・ソフトデリート用`deleted_at`を備え、`areas`・`projects`・`tasks`へ`sync_version`を、削除追跡用に`tombstones`テーブルを保持しなければならない"
+		statement: "ローカルDBスキーマを定義する時、システムは主要エンティティへUUID v4主キー・UTC ISO-8601の`created_at`と`updated_at`・ソフトデリート用`deleted_at`を備え、`areas`・`projects`・`headings`・`tasks`・`checklist_items`・`tags`の6テーブルすべてへ`sync_version`を、削除追跡用に`tombstones`テーブルを保持しなければならない"
 		type:      "constraint"
 		status:    "active"
 		priority:  "should"
 		stories:   ["US-008"]
 		rationale: {
 			why:        "将来のCRDTまたは差分クラウド同期を大規模なスキーマ破壊なしに導入できるようにするため"
-			source:     "docs/SPECIFICATION.md / schema.dart（初期実装と照合して記載。headings/checklist_items/tagsのsync_version有無は要確認事項）"
+			source:     "docs/SPECIFICATION.md / schema.dart（2026-12-28 方針A承認済み）"
 			decided_at: "2026-12-28"
 		}
-		terms: ["エリア", "プロジェクト", "タスク"]
+		terms: ["エリア", "プロジェクト", "見出し", "タスク", "チェックリスト", "階層タグ"]
 		tags:  ["storage", "sync"]
 		verification: [
 			{
-				kind: "review"
-				ref:  "packages/serene_agenda_core/lib/src/db/schema.dartの構造確認"
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/repository_test.dart::Schema v2 includes sync_version on all 6 core tables and increments on updates and soft deletes"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/repository_test.dart::Opening legacy v1 DB migrates headings, checklist_items, and tags to sync_version idempotently"
 			},
 		]
 	},
