@@ -1,0 +1,87 @@
+# 用語集と検査ポリシー
+# 配置: docs/requirements/glossary.yaml
+# 運用方式: CUE 正本モード（spec/requirements.cue が正本、docs/requirements/requirements.yaml は cue export 生成物）
+
+terms:
+  - name: エリア
+    definition: 仕事やプライベートなど、期限を持たない継続的な責任領域をまとめる最上位コンテナ
+    aliases: [カテゴリ, フォルダ]
+  - name: プロジェクト
+    definition: 完了条件を持ち、タスクおよび任意の見出しを内包するコンテナ
+    aliases: [案件フォルダ]
+  - name: 見出し
+    definition: 単一プロジェクトの内部でのみタスクを区分するセクション区切り
+    aliases: [サブグループ, セクションヘッダー]
+  - name: タスク
+    definition: ユーザーが実行・完了・キャンセル・ゴミ箱移動できる最小の作業項目
+    aliases: [アイテム, やること項目]
+  - name: チェックリスト
+    definition: タスクの内部に保持するサブステップの順序付き一覧
+    aliases: [サブタスク一覧]
+  - name: 階層タグ
+    definition: 親子関係を持ち、親タグによる絞り込みとエリア・プロジェクトからの継承に対応する分類ラベル
+    aliases: [ラベル群]
+  - name: スマートリスト
+    definition: タスクのスケジュール区分・状態・日付条件から動的に表示する組み込み一覧（Inbox / Today / Upcoming / Anytime / Someday / Logbook / Trash / Repeating）
+    aliases: [仮想リスト]
+  - name: 開始日
+    definition: タスクへ着手する予定日を表すタイムゾーン非依存の暦日（When / YYYY-MM-DD）
+    aliases: [着手予定日]
+  - name: 締切
+    definition: タスクを完了すべき最終期日を表すタイムゾーン非依存の暦日（Deadline / YYYY-MM-DD）
+    aliases: [納期]
+  - name: 定期ルール
+    definition: タスクまたはプロジェクトのコピーを定期スケジュールまたは完了後基準で生成するための規則
+    aliases: [リピート設定]
+  - name: リマインダー
+    definition: 開始日に紐づく指定時刻で通知を行い、スヌーズで再通知時刻を変更できる機能
+    aliases: [アラーム]
+  - name: カレンダーイベント
+    definition: 外部カレンダープロバイダーから読み取り専用で同期・表示する予定データ
+    aliases: [スケジュール枠]
+  - name: ローカルMCPサーバー
+    definition: 外部AIクライアントがJSON-RPC 2.0経由でタスクと予定を操作するためのstdio実行ファイルおよび任意のループバックHTTPエンドポイント
+    aliases: [リモートMCP]
+
+policy:
+  ambiguous_words:
+    - 適切に
+    - 適宜
+    - 必要に応じて
+    - など
+    - なるべく
+    - 可能な限り
+    - 高速
+    - 十分
+    - 柔軟
+    - 簡単に
+    - 素早く
+    - 使いやすい
+    - ユーザーフレンドリー
+    - 基本的に
+    - 原則として
+    - 極力
+
+  multi_value_keys:
+    - calendar.provider
+    - ai.backend
+    - platform.target_os
+
+  stale_days: 365
+  manual_stale_days: 180
+  human_verifiers: []
+
+  trace_src:
+    - packages/serene_agenda_core/lib
+    - packages/serene_agenda_core/bin
+    - packages/serene_agenda_app/lib
+    - packages/serene_agenda_app/macos/Runner
+  trace_tests:
+    - packages/serene_agenda_core/test
+    - packages/serene_agenda_app/test
+  trace_exclude:
+    - .agents
+    - docs
+    - scripts
+  trace_inline_tests: false
+  canonical_files: [requirements.yaml]

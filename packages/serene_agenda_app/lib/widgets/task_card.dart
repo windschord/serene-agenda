@@ -8,7 +8,7 @@ import 'repeat_rule_dialog.dart';
 import 'reschedule_repeating_dialog.dart';
 import 'when_popover_dialog.dart';
 
-/// Things 3-style task row that smoothly expands into an elevated editable card.
+/// Task row that smoothly expands into an elevated editable card.
 class TaskCard extends StatefulWidget {
   final Task task;
   final SereneAgendaController controller;
@@ -66,7 +66,7 @@ class _TaskCardState extends State<TaskCard> {
     );
     if (res == null || !mounted) return;
 
-    // Things 3.23: prompt Make Exception vs Update Rule when rescheduling a regular repeating copy.
+    // Prompt Make Exception vs Update Rule when rescheduling a regular repeating copy.
     if (t.isRepeatingCopy && res.startDate != null && res.startDate != t.startDate) {
       final template = t.repeatingTemplateId != null
           ? widget.controller.repo.getTask(t.repeatingTemplateId!)

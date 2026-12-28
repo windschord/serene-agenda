@@ -6,6 +6,7 @@ import 'package:serene_agenda_core/serene_agenda_core.dart';
 
 typedef ReminderActionCallback = void Function(String taskId, String actionId);
 
+// REQ-0014: 30秒ポーリングのリマインダー通知とスヌーズ
 /// Cross-platform desktop local notifications service with in-app polling
 /// and snooze action handling (macOS, Windows, Linux).
 class NotificationService {

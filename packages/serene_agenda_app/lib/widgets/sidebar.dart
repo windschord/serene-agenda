@@ -4,7 +4,8 @@ import '../state/serene_agenda_controller.dart';
 import '../theme/serene_agenda_theme.dart';
 import 'progress_pie.dart';
 
-/// Things 3-inspired sidebar showing Smart Lists, Areas, and Projects with ProgressPie.
+// REQ-0001: GTD階層構造と階層タグ継承
+/// Sidebar showing Smart Lists, Areas, and Projects with ProgressPie.
 class SereneAgendaSidebar extends StatelessWidget {
   final SereneAgendaController controller;
   final VoidCallback onOpenSettings;

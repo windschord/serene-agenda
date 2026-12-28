@@ -14,6 +14,7 @@ void main() {
 
   tearDown(() => db.close());
 
+  // REQ-0010
   test('computeNextNominalDate handles multi-weekday weekly, month-end, nth-weekday, and leap years', () {
     // Mon -> Wed -> Fri -> next Mon
     const weeklyRule = RecurrenceRule(
@@ -69,6 +70,7 @@ void main() {
     );
   });
 
+  // REQ-0010
   test('daysEarlier spawns copy early with deadline set to nominal date and reminder time', () {
     final template = repo.createTask(
       title: '経費精算',
@@ -106,6 +108,7 @@ void main() {
     expect(engine.materializeDueOccurrences(const LocalDate(2027, 1, 10)), isEmpty);
   });
 
+  // REQ-0011
   test('afterCompletion creates single copy and advances next date from completion date', () {
     final template = repo.createTask(
       title: '水やり',
@@ -129,6 +132,7 @@ void main() {
     expect(repo.getTask(template.id)!.nextOccurrenceDate, const LocalDate(2027, 1, 1));
   });
 
+  // REQ-0012
   test('Rescheduling regular repeating copy supports Make Exception vs Update Rule', () {
     final monday = const LocalDate(2026, 12, 21);
     final template = repo.createTask(
@@ -169,6 +173,7 @@ void main() {
     expect(repo.getTask(template.id)!.nextOccurrenceDate, const LocalDate(2026, 12, 30));
   });
 
+  // REQ-0013
   test('Repeating project clones headings, tasks, and checklists', () {
     final projTpl = repo.createProject(
       title: '月次締め',

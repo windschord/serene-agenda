@@ -1,13 +1,13 @@
-# Serene Agenda — Things 3 参考・AIネイティブ GTD デスクトップアプリ
+# Serene Agenda — AIネイティブ GTD デスクトップアプリ
 
 **Node.js / npm / WebView 完全ゼロ** の **Flutter / Dart（+ macOS Swift / Windows C++）** で構築された、Windows / macOS 対応のローカルファースト GTD タスク管理アプリです。
 
-詳細設計は [docs/SPECIFICATION.md](docs/SPECIFICATION.md) を参照してください。
+詳細設計は [docs/SPECIFICATION.md](docs/SPECIFICATION.md)、要求の正本は [docs/requirements/generated/index.md](docs/requirements/generated/index.md) を参照してください。
 
 ## 主な特徴
 
-- **Things 3 準拠の操作感**: Areas / Projects（円形プログレスパイ）/ Headings / To-Dos / Checklists / 階層タグ / Inbox・Today（+ 今夜）・Upcoming・Anytime・Someday・Logbook・定期・ゴミ箱
-- **定期スケジュール (v3.23+)**: 定期的・完了後、複数曜日・月末・第N曜日、締切の事前表示（`daysEarlier`）、早期完了、例外移動 vs ルール更新、定期プロジェクト複製
+- **洗練された GTD 操作体験**: Areas / Projects（円形プログレスパイ）/ Headings / To-Dos / Checklists / 階層タグ / Inbox・Today（+ 今夜）・Upcoming・Anytime・Someday・Logbook・定期・ゴミ箱
+- **高機能な定期スケジュール**: 定期的・完了後、複数曜日・月末・第N曜日、締切の事前表示（`daysEarlier`）、早期完了、例外移動 vs ルール更新、定期プロジェクト複製
 - **リマインダー**: `When` に紐づく時刻通知＋スヌーズ（15分後 / 1時間後 / 明日9:00）
 - **日本語・英語の自然言語入力**: `今日`, `今夜`, `明日 9時`, `来週月曜`, `3日後`, `1/15 18:00`, `tomorrow 9am` 等
 - **カレンダー同期**:
@@ -26,8 +26,16 @@
 
 ```text
 serene-agenda/
-├── docs/SPECIFICATION.md        # 詳細仕様・アーキテクチャ設計書
-├── .github/workflows/build.yml  # macOS / Windows / Linux CI ビルド
+├── AGENTS.md                      # 開発・SDD 運用規約
+├── spec/                          # 要求正本（CUE v0.18.1: schema.cue / requirements.cue）
+├── docs/
+│   ├── SPECIFICATION.md           # 詳細仕様・アーキテクチャ概要
+│   └── requirements/              # glossary.yaml + 生成物（requirements.yaml / generated/）
+├── scripts/                       # reqctl.py / pr_checks.py
+├── .github/
+│   ├── workflows/                 # build.yml / quality-gates.yml / pr-checks.yml
+│   ├── ISSUE_TEMPLATE/            # 要求提案・実機検証テンプレート
+│   └── PULL_REQUEST_TEMPLATE.md   # 作業時チェック付き PR テンプレート
 └── packages/
     ├── serene_agenda_core/               # 純 Dart コアエンジン（DB・定期・NLP・カレンダー・AI・MCP）
     │   └── bin/serene_agenda_mcp_server.dart

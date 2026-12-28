@@ -1,6 +1,6 @@
 # Serene Agenda (`serene_agenda_app`)
 
-Things 3-inspired, AI-native GTD desktop app for macOS and Windows (Flutter / Dart, zero Node.js). See the root [README.md](../../README.md) and [docs/SPECIFICATION.md](../../docs/SPECIFICATION.md).
+AI-native, local-first GTD desktop app for macOS and Windows (Flutter / Dart, zero Node.js). See the root [README.md](../../README.md) and [docs/SPECIFICATION.md](../../docs/SPECIFICATION.md).
 
 ## Getting Started
 

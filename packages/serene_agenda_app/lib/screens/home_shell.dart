@@ -41,6 +41,7 @@ class _NavigateIntent extends Intent {
   const _NavigateIntent(this.target);
 }
 
+// REQ-0006: クイック追加とキーボードショートカット
 /// Primary desktop shell hosting Sidebar, main content pane, optional AI Drawer,
 /// Magic Plus button, toast banner, and global keyboard shortcuts.
 class HomeShell extends StatelessWidget {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../state/serene_agenda_controller.dart';
 import '../theme/serene_agenda_theme.dart';
 
+// REQ-0018: アプリ内蔵AI-Native GTDワークフロー
 /// Slide-over AI-Native GTD Assistant panel covering all 4 workflows:
 /// 1. Inbox Auto-Triage & Brain-Dump Clarify
 /// 2. Project Breakdown (Goal -> Headings + Tasks + Checklists)

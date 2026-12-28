@@ -7,6 +7,7 @@ import '../models/project.dart';
 import '../models/tag.dart';
 import '../models/task.dart';
 
+// REQ-0008: JSONバックアップ復元とMarkdownエクスポート
 /// Full JSON backup/restore and human-readable GTD Markdown export.
 class ExportService {
   static const int backupFormatVersion = 1;

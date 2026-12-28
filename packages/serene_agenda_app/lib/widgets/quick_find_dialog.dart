@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/serene_agenda_controller.dart';
 
+// REQ-0005: クイック検索（Quick Find）
 /// Quick Find / Type Travel dialog (`Cmd/Ctrl + K`).
 class QuickFindDialog extends StatefulWidget {
   final SereneAgendaController controller;

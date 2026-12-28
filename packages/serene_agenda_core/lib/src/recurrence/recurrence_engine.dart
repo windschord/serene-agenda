@@ -4,12 +4,13 @@ import '../models/project.dart';
 import '../models/recurrence_rule.dart';
 import '../models/task.dart';
 
-/// Recurrence engine implementing Things 3.23+ repeating tasks & projects semantics.
+/// Recurrence engine implementing repeating tasks & projects semantics.
 class RecurrenceEngine {
   final SereneAgendaRepository repo;
 
   const RecurrenceEngine(this.repo);
 
+  // REQ-0010: 定期的（Regularly）ルールと事前表示
   /// Computes the next nominal date strictly after [afterDate] for [rule].
   /// Returns null if the next date exceeds [rule.endDate].
   static LocalDate? computeNextNominalDate(
@@ -182,7 +183,7 @@ class RecurrenceEngine {
     return createdTasks;
   }
 
-  /// Creates the next occurrence copy ahead of time (Things 3.23 "Create Next Copy").
+  /// Creates the next occurrence copy ahead of time ("Create Next Copy").
   Task? createNextTaskCopyEarly(String templateId, {LocalDate? today}) {
     final template = repo.getTask(templateId);
     if (template == null || !template.isRepeatingTemplate || template.recurrenceRule == null) {
@@ -204,6 +205,7 @@ class RecurrenceEngine {
     return copy;
   }
 
+  // REQ-0013: 定期プロジェクトの一括複製
   Project? createNextProjectCopyEarly(String templateId, {LocalDate? today}) {
     final template = repo.getProject(templateId);
     if (template == null || !template.isRepeatingTemplate || template.recurrenceRule == null) {
@@ -261,9 +263,10 @@ class RecurrenceEngine {
     );
   }
 
+  // REQ-0011: 完了後（After Completion）定期ルール
   /// Completes a task; if it is an `afterCompletion` repeating copy, schedules the
   /// next occurrence relative to [completedAt]. Regular repeating copies can be
-  /// completed early without shifting the template rule (Things 3.23).
+  /// completed early without shifting the template rule.
   Task completeTaskWithRecurrence(String taskId, DateTime completedAt) {
     final task = repo.getTask(taskId);
     if (task == null) throw StateError('Task not found: $taskId');
@@ -296,7 +299,8 @@ class RecurrenceEngine {
     return completed;
   }
 
-  /// Reschedules a copy of a repeating task (Things 3.23 "Make Exception" vs "Update Rule").
+  // REQ-0012: 早期完了・例外移動・ルール更新の制御
+  /// Reschedules a copy of a repeating task ("Make Exception" vs "Update Rule").
   Task rescheduleRepeatingCopy(
     String taskId,
     LocalDate newDate,

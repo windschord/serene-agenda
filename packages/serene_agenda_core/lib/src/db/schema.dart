@@ -1,3 +1,4 @@
+// REQ-0025, REQ-0026: SQL安全性と将来同期対応スキーマ構造
 /// SQLite / SQLCipher schema definitions for Serene Agenda.
 ///
 /// All SQL string literals strictly use single quotes for compatibility with

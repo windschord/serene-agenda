@@ -8,6 +8,7 @@ import '../nlp/natural_date_parser.dart';
 import 'llm_provider.dart';
 import 'offline_heuristic_provider.dart';
 
+// REQ-0018: アプリ内蔵AI-Native GTDワークフロー
 /// AI-Native GTD engine supporting Inbox Auto-Triage, Brain-Dump Clarify,
 /// Project Breakdown, Daily Planner, and Weekly Review.
 ///

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Things 3-inspired calm, crisp light & dark design tokens.
+/// Calm, crisp light & dark design tokens for Serene Agenda.
 class SereneAgendaColors {
   // Signature smart-list icon colors
   static const inboxBlue = Color(0xFF2B7CE9);

@@ -40,6 +40,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // REQ-0003
   testWidgets('Today view displays seeded calendar events, daytime tasks, and This Evening', (tester) async {
     await pumpApp(tester);
 
@@ -50,6 +51,7 @@ void main() {
     expect(find.text('来月の固定費明細をチェックする'), findsOneWidget);
   });
 
+  // REQ-0001
   testWidgets('Sidebar navigation switches views and opens Project detail with headings', (tester) async {
     await pumpApp(tester);
 
@@ -69,6 +71,7 @@ void main() {
     expect(find.text('週次レビューを実施する'), findsOneWidget);
   });
 
+  // REQ-0002
   testWidgets('Expanding TaskCard allows adding checklist item and completing task', (tester) async {
     await pumpApp(tester);
 
@@ -84,6 +87,7 @@ void main() {
     expect(find.text('Windows 実機テスト'), findsOneWidget);
   });
 
+  // REQ-0018
   testWidgets('AI Assistant drawer runs Inbox triage and applies proposal', (tester) async {
     await pumpApp(tester);
 
@@ -128,6 +132,7 @@ void main() {
     expect(find.text('JSON バックアップ生成'), findsOneWidget);
   });
 
+  // REQ-0012
   testWidgets('RescheduleRepeatingDialog returns Make Exception or Update Rule', (tester) async {
     RescheduleChoice? result;
     await tester.pumpWidget(
@@ -151,6 +156,7 @@ void main() {
     expect(result, RescheduleChoice.updateRule);
   });
 
+  // REQ-0009
   testWidgets('WhenPopoverDialog previews Japanese natural language and returns start date and reminder', (tester) async {
     WhenSelection? result;
     await tester.pumpWidget(
@@ -186,6 +192,7 @@ void main() {
     expect(result!.reminderAt!.hour, 9);
   });
 
+  // REQ-0005, REQ-0006
   testWidgets('QuickEntryDialog creates a task and QuickFindDialog navigates to a project', (tester) async {
     await pumpApp(tester);
 

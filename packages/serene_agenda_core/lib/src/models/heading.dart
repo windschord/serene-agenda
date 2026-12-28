@@ -1,4 +1,4 @@
-/// Section heading scoped strictly inside a Project (Things 3 Heading).
+/// Section heading scoped strictly inside a Project.
 class Heading {
   final String id;
   final String projectId;

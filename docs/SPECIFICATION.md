@@ -1,23 +1,23 @@
 # Serene Agenda 仕様・アーキテクチャ設計書
 
-Things 3（v3.26・2026年12月時点）を参考に、**Node.js / npm / WebView 完全ゼロ** の **Flutter / Dart 単一スタック** で構築した、Windows / macOS 対応の **AIネイティブ GTD デスクトップアプリ** の仕様書です。
+**Node.js / npm / WebView 完全ゼロ** の **Flutter / Dart 単一スタック** で構築した、Windows / macOS 対応の **AIネイティブ GTD デスクトップアプリ** の仕様・アーキテクチャ概要です。要求の正本は [docs/requirements/](requirements/generated/index.md) で管理します。
 
 ---
 
-## 1. Things 3（v3.26）機能パリティ表
+## 1. 主要機能一覧
 
-| 領域 | Things 3（v3.26） | Serene Agenda の実装 |
-| :--- | :--- | :--- |
-| 階層構造 | Areas / Projects / Headings / To-Dos / Checklists / 階層タグ | 同等実装。Area・Project からのタグ継承、子タグを含む階層フィルタ対応 |
-| 進捗表示 | サイドバー & ヘッダーの円形プログレスパイ | `ProgressPie` (`CustomPainter`) で完了/総数（キャンセル除外）を表示 |
-| 組み込みビュー | Inbox / Today (+ This Evening) / Upcoming / Anytime / Someday / Logbook / Trash / Repeating | 同等実装。Today のプロジェクト別グループ切替対応 |
-| 日付モデル | When（開始日）と Deadline（締切）の分離・日本語自然言語入力 | `LocalDate`（タイムゾーン非依存 `YYYY-MM-DD`）＋日英 `NaturalDateParser` |
-| 定期スケジュール (v3.23+) | `Regularly` / `After Completion`、締切の事前表示（`daysEarlier`）、早期完了、例外移動 vs ルール更新、前倒し生成、定期PJ | `RecurrenceEngine` で完全実装 |
-| リマインダー | `When` に紐づく時刻通知・スヌーズ | `flutter_local_notifications`（macOS/Windows/Linux）＋30秒ポーリング＋スヌーズ（15分/1時間/明日9:00） |
-| カレンダー連携 | Apple Calendar 読み取り専用ミラー | **macOS**: Swift `EventKit` (`EKEventStore`) 直取得<br>**Windows**: Microsoft Graph API（OAuth 2.0 PKCE）＋ ICS購読URL / ローカル `.ics` / CalDAV |
-| Markdownメモ | `**太字**` / `*斜体*` / `::強調::` / `- 箇条書き` | `MarkdownNoteEditor`（インライン編集＋プレビュー切替） |
-| クイック操作 | Quick Find / Quick Entry / ショートカット | `Cmd/Ctrl+K` 検索、`Cmd/Ctrl+N` クイック追加＋ブレインダンプ、`Cmd/Ctrl+1..6`、`Cmd/Ctrl+S`、`Cmd/Ctrl+Shift+A` |
-| AI / MCP (v3.26+) | 外部 AI 用 Local / Cloud MCP Server | **アプリ内蔵 AI-Native GTD**（Inbox整理・ブレインダンプ分解・PJ分解・日次計画・週次レビュー）＋ **ローカル MCP サーバー（stdio バイナリ & 任意HTTP）** |
+| 領域 | 機能・実装 |
+| :--- | :--- |
+| 階層構造 | Areas / Projects / Headings / To-Dos / Checklists / 階層タグ。Area・Project からのタグ継承、子タグを含む階層フィルタ対応 |
+| 進捗表示 | サイドバー & ヘッダーの円形プログレスパイ。`ProgressPie` (`CustomPainter`) で完了/総数（キャンセル除外）を表示 |
+| 組み込みビュー | Inbox / Today (+ This Evening) / Upcoming / Anytime / Someday / Logbook / Trash / Repeating。Today のプロジェクト別グループ切替対応 |
+| 日付モデル | When（開始日）と Deadline（締切）の分離。`LocalDate`（タイムゾーン非依存 `YYYY-MM-DD`）＋日英 `NaturalDateParser` |
+| 定期スケジュール | `Regularly` / `After Completion`、締切の事前表示（`daysEarlier`）、早期完了、例外移動 vs ルール更新、前倒し生成、定期PJ（`RecurrenceEngine`） |
+| リマインダー | `When` に紐づく時刻通知・スヌーズ。`flutter_local_notifications`（macOS/Windows/Linux）＋30秒ポーリング＋スヌーズ（15分/1時間/明日9:00） |
+| カレンダー連携 | 読み取り専用ミラー。**macOS**: Swift `EventKit` (`EKEventStore`) 直取得<br>**Windows**: Microsoft Graph API（OAuth 2.0 PKCE）＋ ICS購読URL / ローカル `.ics` / CalDAV |
+| Markdownメモ | `**太字**` / `*斜体*` / `::強調::` / `- 箇条書き`。`MarkdownNoteEditor`（インライン編集＋プレビュー切替） |
+| クイック操作 | Quick Find / Quick Entry / ショートカット。`Cmd/Ctrl+K` 検索、`Cmd/Ctrl+N` クイック追加＋ブレインダンプ、`Cmd/Ctrl+1..6`、`Cmd/Ctrl+S`、`Cmd/Ctrl+Shift+A` |
+| AI / MCP | **アプリ内蔵 AI-Native GTD**（Inbox整理・ブレインダンプ分解・PJ分解・日次計画・週次レビュー）＋ **ローカル MCP サーバー（stdio バイナリ & 任意HTTP）** |
 
 ---
 
@@ -44,7 +44,7 @@ Things 3（v3.26・2026年12月時点）を参考に、**Node.js / npm / WebView
 
 ---
 
-## 4. 定期スケジュール状態遷移（Things 3.23 準拠）
+## 4. 定期スケジュール状態遷移
 
 1. **`Regularly`（固定スケジュール）**
    - 毎日 / 毎週（複数曜日指定可） / 毎月（日付・月末・第N曜日） / 毎年（うるう年クランプ対応）。

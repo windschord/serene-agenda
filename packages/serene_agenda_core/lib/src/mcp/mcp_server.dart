@@ -6,6 +6,7 @@ import '../models/local_date.dart';
 import '../models/task.dart';
 import '../recurrence/recurrence_engine.dart';
 
+// REQ-0020: ローカルstdio MCPサーバー（13ツール）
 /// Pure-Dart MCP (Model Context Protocol) JSON-RPC 2.0 request handler.
 ///
 /// Transport-agnostic: used by both the standalone stdio CLI executable
@@ -348,7 +349,7 @@ class SereneAgendaMcpServer {
   static const List<Map<String, dynamic>> _toolDefinitions = [
     {
       'name': 'list_view',
-      'description': 'List tasks/events in a Things 3-style smart view (inbox, today, upcoming, anytime, someday, logbook, repeating).',
+      'description': 'List tasks/events in a GTD smart view (inbox, today, upcoming, anytime, someday, logbook, repeating).',
       'inputSchema': {
         'type': 'object',
         'properties': {

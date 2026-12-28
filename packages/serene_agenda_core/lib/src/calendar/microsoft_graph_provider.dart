@@ -23,6 +23,7 @@ class OAuthTokenResult {
   bool get isExpired => DateTime.now().toUtc().isAfter(expiresAt.subtract(const Duration(minutes: 2)));
 }
 
+// REQ-0016: Windows向けMicrosoft Graph OAuth 2.0 PKCE連携
 /// Microsoft Graph Calendar provider for Windows New Outlook / Microsoft 365
 /// with built-in OAuth 2.0 PKCE (S256) loopback helpers.
 class MicrosoftGraphCalendarProvider implements CalendarProvider {

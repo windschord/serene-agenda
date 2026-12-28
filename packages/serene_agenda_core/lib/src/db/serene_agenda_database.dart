@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'schema.dart';
 
+// REQ-0023: SQLCipher AES-256暗号化と鍵形式検証
 /// Opens and manages the Serene Agenda SQLite / SQLCipher database connection.
 class SereneAgendaDatabase {
   final Database raw;

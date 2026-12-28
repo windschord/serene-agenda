@@ -6,7 +6,7 @@ import '../widgets/calendar_events_strip.dart';
 import '../widgets/progress_pie.dart';
 import '../widgets/task_card.dart';
 
-/// Things 3-style Upcoming timeline: next 7 days day-by-day + monthly sections ahead.
+/// Upcoming timeline: next 7 days day-by-day + monthly sections ahead.
 class UpcomingView extends StatelessWidget {
   final SereneAgendaController controller;
 

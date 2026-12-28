@@ -24,7 +24,7 @@ enum RecurrenceFrequency {
   }
 }
 
-/// Choice shown when rescheduling a copy of a regularly repeating task (Things 3.23+).
+/// Choice shown when rescheduling a copy of a regularly repeating task.
 enum RescheduleChoice {
   makeException,
   updateRule,
@@ -60,7 +60,7 @@ class MonthlyNthWeekday {
   int get hashCode => Object.hash(nth, weekday);
 }
 
-/// Repeating rule supporting both Regular schedules and After Completion (Things 3.23 parity).
+/// Repeating rule supporting both Regular schedules and After Completion.
 class RecurrenceRule {
   final RecurrenceMode mode;
   final RecurrenceFrequency frequency;
@@ -87,7 +87,7 @@ class RecurrenceRule {
   /// If true, generated copies set `deadline = nominalDate`.
   final bool addDeadline;
 
-  /// Shows the copy in Today N days before the nominal date (Things 3 "days earlier").
+  /// Shows the copy in Today N days before the nominal date ("days earlier").
   final int daysEarlier;
 
   /// Optional reminder time attached to generated copies.
@@ -209,7 +209,7 @@ class RecurrenceRule {
     }
   }
 
-  /// Human-readable Japanese summary matching Things 3 labels.
+  /// Human-readable Japanese summary of the recurrence rule.
   String describeJa() {
     const weekdayNames = ['月', '火', '水', '木', '金', '土', '日'];
     final buffer = StringBuffer();

@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../models/calendar_models.dart';
 import '../models/local_date.dart';
 
+// REQ-0017: ICS購読・ローカルファイルおよびCalDAV連携
 /// Pure-Dart RFC 5545 iCalendar (`.ics`) parser with RRULE expansion.
 class IcsParser {
   static List<CalendarEvent> parse({

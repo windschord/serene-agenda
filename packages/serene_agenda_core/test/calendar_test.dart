@@ -6,6 +6,7 @@ import 'package:serene_agenda_core/serene_agenda_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  // REQ-0017
   test('IcsParser handles folding, escaping, all-day events, RRULE, and EXDATE', () {
     const ics = '''BEGIN:VCALENDAR\r
 VERSION:2.0\r
@@ -45,6 +46,7 @@ END:VCALENDAR\r
     expect(holiday.occursOnDate(const LocalDate(2026, 12, 31)), isFalse);
   });
 
+  // REQ-0016
   test('MicrosoftGraphCalendarProvider handles PKCE, listCalendars, and calendarView pagination', () async {
     final verifier = MicrosoftGraphCalendarProvider.generatePkceVerifier();
     final challenge = MicrosoftGraphCalendarProvider.computeCodeChallenge(verifier);
@@ -118,6 +120,7 @@ END:VCALENDAR\r
     expect(events.map((e) => e.title), containsAll(['Outlook Sync Test', '2nd Page Meeting']));
   });
 
+  // REQ-0017
   test('CalDavCalendarProvider parses REPORT calendar-data XML', () async {
     const xmlResp = '''<?xml version="1.0" encoding="utf-8" ?>
 <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">

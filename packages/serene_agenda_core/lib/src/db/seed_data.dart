@@ -25,7 +25,7 @@ void seedInitialWorkspace(SereneAgendaRepository repo, {LocalDate? today}) {
   final launchProject = repo.createProject(
     title: 'Serene Agenda リリース準備',
     areaId: workArea.id,
-    notes: 'Things 3 を参考にした **AIネイティブGTD** アプリの初期リリース計画。\n- macOS EventKit カレンダー連携\n- Windows Outlook / ICS 連携\n- ::ローカルMCPサーバー:: の動作確認',
+    notes: '**AIネイティブGTD** デスクトップアプリ「Serene Agenda」の初期リリース計画。\n- macOS EventKit カレンダー連携\n- Windows Outlook / ICS 連携\n- ::ローカルMCPサーバー:: の動作確認',
     deadline: d.addDays(14),
     tagIds: [tagDeep.id],
   );

@@ -1,4 +1,4 @@
-/// Hierarchical tag supporting Things 3 parent/child tag filtering and inheritance.
+/// Hierarchical tag supporting parent/child tag filtering and inheritance.
 class Tag {
   final String id;
   final String name;

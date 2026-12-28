@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:serene_agenda_core/serene_agenda_core.dart';
 import 'dart:convert';
 
+// REQ-0015: macOS EventKit読み取り専用ミラー
 /// Read-only macOS Apple Calendar provider backed by native Swift `EventKitBridge`
 /// inside `macos/Runner/MainFlutterWindow.swift`.
 class EventKitCalendarProvider implements CalendarProvider {

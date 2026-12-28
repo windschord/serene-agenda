@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'mcp_server.dart';
 
+// REQ-0021: 任意ローカルHTTP MCPサーバーの防御制御
 /// Opt-in localhost-only HTTP JSON-RPC 2.0 endpoint for local AI clients.
 ///
 /// Security controls:
