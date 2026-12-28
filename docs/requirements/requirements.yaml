@@ -90,8 +90,12 @@ requirements:
       - tasks
       - ui
     verification:
-      - kind: review
-        ref: MarkdownNoteEditorのインライン編集・プレビュー切替確認
+      - kind: test
+        ref: packages/serene_agenda_app/test/markdown_note_editor_test.dart::MarkdownNoteEditor renders bold, italic, highlight, and bullets in preview
+      - kind: test
+        ref: packages/serene_agenda_app/test/markdown_note_editor_test.dart::MarkdownNoteEditor toggles between preview and edit mode and notifies onChanged
+      - kind: test
+        ref: packages/serene_agenda_app/test/markdown_note_editor_test.dart::MarkdownNoteEditor handles empty text and unclosed markers gracefully
   - id: REQ-0005
     title: クイック検索（Quick Find）
     statement: ユーザーがクイック検索（`Cmd/Ctrl+K` または `Cmd/Ctrl+F`）を実行した時、システムはタスク・メモ・チェックリスト・見出し・プロジェクト・エリア・タグを横断検索して該当先へ遷移しなければならない

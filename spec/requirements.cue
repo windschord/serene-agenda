@@ -164,8 +164,16 @@ requirements: [
 		tags:  ["tasks", "ui"]
 		verification: [
 			{
-				kind: "review"
-				ref:  "MarkdownNoteEditorのインライン編集・プレビュー切替確認"
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/markdown_note_editor_test.dart::MarkdownNoteEditor renders bold, italic, highlight, and bullets in preview"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/markdown_note_editor_test.dart::MarkdownNoteEditor toggles between preview and edit mode and notifies onChanged"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/markdown_note_editor_test.dart::MarkdownNoteEditor handles empty text and unclosed markers gracefully"
 			},
 		]
 	},
