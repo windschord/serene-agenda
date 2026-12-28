@@ -1,0 +1,101 @@
+# release-please によるリリース管理（Conventional Commits → リリース用PR → マージでタグ・リリース）
+# 配置: .github/workflows/release-please.yml
+# 前提: release-please-config.json / .release-please-manifest.json を置くこと。
+#       トークンは GITHUB_TOKEN を使う（合鍵の管理をしないため）。リポジトリ設定の
+#       Settings > Actions > General > Workflow permissions で「Allow GitHub Actions to create and approve pull requests」を有効にする。
+#       GITHUB_TOKEN で作った・更新したリリース用PRでは、他のワークフロー（品質ゲート・ビルドやテスト・human-review-gate）の
+#       実行が承認待ちになり、自動では動かない。リリース用PRをマージする直前に、人がリリース用PRの「Approve workflows to run」を押す
+#       （遅れていれば main を取り込む）と、pull_request の CI が動く（手順は references/branch_release_ja.md の手順3）。
+#       workflow_dispatch のチェックは必須チェックとして数えられないので、その代わりにはならない。
+name: release-please
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # ready_for_review: 下書きで作ったリリース用PRを人が Ready for review にしたときにも動かす（GITHUB_TOKEN で作ったPR向け）
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch: # 期限切れなどでリリースが止まったとき、手で再実行する（確認記録を main に入れた push でも再判定される）
+
+jobs:
+  release-please:
+    # 手動実行は main からだけ（別ブランチのレジストリで判定して main にリリースを作るのを防ぐ）
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write # リリース用PRのラベル（autorelease: pending など）を付け、止まっているリリース用PRをラベルで探すため
+    # 成果物のビルド・添付を後続ジョブで行うときに使う（needs.release-please.outputs.*）。
+    # id: release は判定ステップなので、release-please-action の出力は id: rp から渡す
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      # マージ済みで未リリースのリリース用PR（ラベル autorelease: pending）があれば、タグ・リリースを作る直前に
+      # 人の確認を判定し直す。リリース用PRのチェックは実行した時点の日付で判定するため、待機中に確認記録が
+      # 期限切れになってもPR側では再実行されない。ここで落ちたら、タグ・リリースは作られない。
+      # ラベルが残っているあいだは、以後の main への push でも毎回判定する（確認記録を直して main に入れると、
+      # その push で判定し直され、通ればタグ・リリースが作られる）
+      # 古い push の実行を再実行しても、その時点の main ではなく現在の main のレジストリで判定する
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh pr list --label は検索APIを使い、マージ直後は索引に載っていないことがあるため、一覧APIでラベルを絞って探す
+          # （件数の上限で取りこぼさないよう、すべてのページを読む）。
+          # 止まっているリリース（マージ済みで未リリース）のリリース用PRのマージコミット（タグが指す版）を集める
+          nums=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=closed&labels=autorelease%3A%20pending&per_page=100" \
+            --jq '.[] | select(.pull_request != null) | .number')
+          pending=""
+          for n in $nums; do
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq 'select(.merged_at != null and .base.ref == "main") | .merge_commit_sha')
+            if [ -n "$sha" ]; then pending="${pending:+$pending }$sha"; fi
+          done
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -n "$pending" ]; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.release.outputs.gate == 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - if: steps.release.outputs.gate == 'true'
+        run: pip install pyyaml && python3 scripts/reqctl.py human-review --check
+      # 止まった版で人の確認が要る要求の確認対象が、現在の main で変わっていないこと（変わっていれば、確認記録は
+      # 変えた後の内容を確かめたもので、タグの版を確かめたものではない）。PR側の release-freeze を通らずに入った変更も止める
+      - if: steps.release.outputs.pending != ''
+        env:
+          PENDING: ${{ steps.release.outputs.pending }}
+        run: |
+          for sha in $PENDING; do
+            git fetch --no-tags --depth=1 origin "$sha"
+            git worktree add --detach "$RUNNER_TEMP/frozen-$sha" "$sha"
+            python3 scripts/reqctl.py release-freeze --base "$RUNNER_TEMP/frozen-$sha/docs/requirements"
+          done
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # 判定しなかった実行ではタグ・リリースを作らない（リリース用PRの作成・更新だけ行う）。
+          # 一覧を取った直後にリリース用PRがマージされても、未判定のまま公開しないため。
+          # そのマージの push で始まる実行が判定し、通ればタグ・リリースを作る
+          skip-github-release: ${{ steps.release.outputs.gate != 'true' }}
+
+  # リリース用PRで、人の確認が済んでいることを必須にする（このジョブを必須チェックにする）。GITHUB_TOKEN で作った
+  # リリース用PRでは承認待ちになるので、人が「Approve workflows to run」を押したとき（または main を取り込んだとき）に動く
+  human-review-gate:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyyaml
+      - run: python3 scripts/reqctl.py human-review --check
