@@ -30,7 +30,7 @@
 | US-008 | REQ-0023 | データベースを開く時、システムは`PRAGMA cipher_version;`でSQLCipherの存在を確認し、`requireEncryption`が真の場合は平文フォールバックを拒否し、64文字の16進数鍵以外の暗号鍵を拒否しなければならない | test:packages/serene_agenda_core/test/repository_test.dart::SQLCipher key validation rejects malformed keys |
 | US-008 | REQ-0024 | DB暗号化鍵・LLM APIキー・OAuthトークン・CalDAVパスワード・MCP Bearerトークンを保存する時、システムはそれらをSQLiteの`app_settings`へ書き込んではならず、OSセキュアストレージ（macOS Keychain / Windows Credential Manager / Linux libsecret）のみに保存しなければならない | review:secure_secret_store.dartとapp_settings書き込み箇所の監査 |
 | US-008 | REQ-0025 | SQLクエリを発行する時、システムはプリペアドステートメントを使用し、`sqlcipher_flutter_libs`（`SQLITE_DQS=0`）互換のためSQL文字列リテラルを単一引用符で記述しなければならない | review:schema.dartおよびserene_agenda_repository.dartのSQL監査 |
-| US-008 | REQ-0026 | ローカルDBスキーマを定義する時、システムは主要エンティティへUUID v4主キー・UTC ISO-8601の`created_at`と`updated_at`・ソフトデリート用`deleted_at`を備え、`areas`・`projects`・`tasks`へ`sync_version`を、削除追跡用に`tombstones`テーブルを保持しなければならない | review:packages/serene_agenda_core/lib/src/db/schema.dartの構造確認 |
+| US-008 | REQ-0026 | ローカルDBスキーマを定義する時、システムは主要エンティティへUUID v4主キー・UTC ISO-8601の`created_at`と`updated_at`・ソフトデリート用`deleted_at`を備え、`areas`・`projects`・`headings`・`tasks`・`checklist_items`・`tags`の6テーブルすべてへ`sync_version`を、削除追跡用に`tombstones`テーブルを保持しなければならない | test:packages/serene_agenda_core/test/repository_test.dart::Schema v2 includes sync_version on all 6 core tables and increments on updates and soft deletes, test:packages/serene_agenda_core/test/repository_test.dart::Opening legacy v1 DB migrates headings, checklist_items, and tags to sync_version idempotently |
 
 ## ストーリー未紐付けの有効要求
 
