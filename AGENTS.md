@@ -66,7 +66,7 @@ cd packages/serene_agenda_app && flutter analyze && flutter test
 
 ### 自動リリース（`release-please`）
 
-- `.github/workflows/release-please.yml`・`release-please-config.json`・`.release-please-manifest.json`・`version.txt` を使用し、`release-type: "simple"`（`bump-minor-pre-major: true`）で管理する。
+- `.github/workflows/release-please.yml`・`release-please-config.json`・`.release-please-manifest.json`・`version.txt` を使用し、`release-type: "simple"`（`bump-minor-pre-major: true`・`initial-version: "0.1.0"`）で管理する。
 - `extra-files`（`type: "generic"`）により、`packages/serene_agenda_core/pubspec.yaml` と `packages/serene_agenda_app/pubspec.yaml` の `# x-release-please-version` 行を同期する。
 - 認証は `GITHUB_TOKEN` を使用する（リポジトリ設定 `Allow GitHub Actions to create and approve pull requests` を有効化済み）。
 - `GITHUB_TOKEN` が作成・更新したリリース用 PR（`release-please--*`）では CI が承認待ちになるため、マージ直前に人が画面の「Approve workflows to run」を押す（または遅れていれば `gh pr update-branch <PR番号>` で取り込む）。
