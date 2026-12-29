@@ -158,10 +158,28 @@ void main() {
     );
     final trashed = repo.createTask(title: 'Trashed reminder', reminderAt: base);
     repo.trashTask(trashed.id);
+    final futureOnly = repo.createTask(
+      title: 'Future reminder',
+      reminderAt: absSecond.add(const Duration(hours: 2)),
+    );
     final pendingIds = repo.getPendingReminders(absSecond).map((x) => x.id).toSet();
     expect(pendingIds, contains(t.id));
     expect(pendingIds, isNot(contains(completed.id)));
     expect(pendingIds, isNot(contains(trashed.id)));
+    expect(pendingIds, isNot(contains(futureOnly.id)));
+
+    // Two distinct timestamps inside one 30s polling window must both be returned.
+    final burstBase = DateTime.utc(2026, 12, 29, 9, 0, 0);
+    final burstSecond = DateTime.utc(2026, 12, 29, 9, 0, 15);
+    final burstTask = repo.createTask(
+      title: 'Burst reminders',
+      reminderAt: burstBase,
+      additionalReminders: [ReminderScheduleEntry.absolute(burstSecond)],
+    );
+    expect(
+      burstTask.dueReminderTimes(DateTime.utc(2026, 12, 29, 9, 0, 30)),
+      [burstBase, burstSecond],
+    );
   });
 
   // REQ-0026

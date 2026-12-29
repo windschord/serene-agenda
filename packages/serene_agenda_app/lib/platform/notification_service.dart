@@ -170,10 +170,12 @@ class NotificationService {
   }
 
   /// Registers a dynamic macOS notification category when [task] defines custom snooze options.
+  /// Falls back to [defaultCategoryId] if dynamic registration fails.
   Future<String> prepareMacOsCategoryForTask(Task task) async {
     final categoryId = macOsCategoryIdForTask(task);
     if (task.snoozeOptions.isNotEmpty) {
-      await _registerMacOsCategory(categoryId, buildMacOsActionsForTask(task));
+      final registered = await _registerMacOsCategory(categoryId, buildMacOsActionsForTask(task));
+      if (!registered) return defaultCategoryId;
     }
     return categoryId;
   }
@@ -242,16 +244,16 @@ class NotificationService {
     final effectiveNow = now ?? DateTime.now();
     final pending = repo.getPendingReminders(effectiveNow);
     for (final task in pending) {
-      final dueAt = task.activeDueReminderAt(effectiveNow);
-      if (dueAt == null) continue;
-      final stamp = '${task.id}@${dueAt.toUtc().toIso8601String()}';
-      if (!_deliveredIds.add(stamp)) continue;
-      onDueInApp?.call(task);
-      await showReminder(task);
+      for (final dueAt in task.dueReminderTimes(effectiveNow)) {
+        final stamp = '${task.id}@${dueAt.toUtc().toIso8601String()}';
+        if (!_deliveredIds.add(stamp)) continue;
+        onDueInApp?.call(task);
+        await showReminder(task, dueAt: dueAt);
+      }
     }
   }
 
-  Future<void> showReminder(Task task) async {
+  Future<void> showReminder(Task task, {DateTime? dueAt}) async {
     if (!_initialized) return;
     try {
       final categoryId = Platform.isMacOS
@@ -271,8 +273,11 @@ class NotificationService {
       final body = task.notes.trim().isNotEmpty
           ? task.notes.trim()
           : (task.deadline != null ? '締切: ${task.deadline!.toJapaneseLabel()}' : '着手時刻になりました');
+      final notifId = dueAt != null
+          ? Object.hash(task.id, dueAt.toUtc().millisecondsSinceEpoch) & 0x7fffffff
+          : task.id.hashCode & 0x7fffffff;
       await _plugin.show(
-        id: task.id.hashCode & 0x7fffffff,
+        id: notifId,
         title: task.title,
         body: body,
         notificationDetails: details,

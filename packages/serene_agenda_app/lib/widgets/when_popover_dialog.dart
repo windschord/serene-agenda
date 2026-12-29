@@ -314,6 +314,9 @@ class _WhenPopoverDialogState extends State<WhenPopoverDialog> {
                       WhenSelection(
                         bucket: ScheduleBucket.thisEvening,
                         startDate: widget.today,
+                        reminderAt: _reminderTime != null
+                            ? widget.today.toDateTime(_reminderTime!.hour, _reminderTime!.minute)
+                            : null,
                         additionalReminders: _additionalReminders,
                         snoozeOptions: _snoozeOptions,
                       ),
@@ -327,6 +330,9 @@ class _WhenPopoverDialogState extends State<WhenPopoverDialog> {
                       WhenSelection(
                         bucket: ScheduleBucket.scheduled,
                         startDate: widget.today.addDays(1),
+                        reminderAt: _reminderTime != null
+                            ? widget.today.addDays(1).toDateTime(_reminderTime!.hour, _reminderTime!.minute)
+                            : null,
                         additionalReminders: _additionalReminders,
                         snoozeOptions: _snoozeOptions,
                       ),

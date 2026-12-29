@@ -115,14 +115,75 @@ void main() {
         expect(find.descendant(of: banner, matching: find.text(opt.labelJa)), findsOneWidget);
       }
 
-      // Tap the 6th option ('3時間後') and verify DB snooze timestamp updated.
+      // Tap the 6th option ('3時間後') and verify DB snooze timestamp updated to ~now+3h.
+      final beforeTap = DateTime.now().toUtc();
       await tester.tap(find.descendant(of: banner, matching: find.text('3時間後')));
       await tester.pumpAndSettle();
+      final afterTap = DateTime.now().toUtc();
       expect(find.byKey(const Key('due_reminder_banner')), findsNothing);
       final updated = repo.getTask(task.id)!;
       expect(updated.reminderSnoozedUntil, isNotNull);
+      final snoozedUtc = updated.reminderSnoozedUntil!.toUtc();
+      expect(
+        snoozedUtc.isBefore(beforeTap.add(const Duration(hours: 3)).subtract(const Duration(seconds: 2))),
+        isFalse,
+      );
+      expect(
+        snoozedUtc.isAfter(afterTap.add(const Duration(hours: 3)).add(const Duration(seconds: 2))),
+        isFalse,
+      );
 
-      // Expanded TaskCard snooze menu also exposes all 6 options.
+      // Editing only snoozeOptions via scheduleTask must preserve reminderSnoozedUntil.
+      controller.scheduleTask(
+        task.id,
+        bucket: updated.scheduleBucket,
+        startDate: updated.startDate,
+        reminderAt: updated.reminderAt,
+        additionalReminders: updated.additionalReminders,
+        snoozeOptions: [...sixOptions, SnoozeOption.relativeMinutes(240)],
+      );
+      expect(
+        repo.getTask(task.id)!.reminderSnoozedUntil?.toUtc(),
+        snoozedUtc,
+      );
+
+      // Simultaneous due reminders display FIFO without overwriting earlier banners.
+      final taskA = repo.createTask(
+        title: 'Due A',
+        scheduleBucket: ScheduleBucket.today,
+        startDate: fixedToday,
+        reminderAt: DateTime.utc(2026, 12, 29, 8, 0),
+      );
+      final taskB = repo.createTask(
+        title: 'Due B',
+        scheduleBucket: ScheduleBucket.today,
+        startDate: fixedToday,
+        reminderAt: DateTime.utc(2026, 12, 29, 8, 5),
+      );
+      controller.showDueReminder(taskA);
+      controller.showDueReminder(taskB);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('due_reminder_banner')),
+          matching: find.textContaining('Due A'),
+        ),
+        findsOneWidget,
+      );
+      controller.completeTask(taskA.id);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('due_reminder_banner')),
+          matching: find.textContaining('Due B'),
+        ),
+        findsOneWidget,
+      );
+      controller.completeTask(taskB.id);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('due_reminder_banner')), findsNothing);
+
+      // Expanded TaskCard snooze menu also exposes all 6+ options.
       await tester.tap(find.text('Multi snooze task'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('スヌーズ'));

@@ -96,17 +96,41 @@ void main() {
       onDueInApp: (t) => delivered.add(t.id),
     );
     expect(delivered, [dueTask.id, dueTask.id, dueTask.id, dueTask.id, snoozedTask.id]);
+
+    // Two distinct timestamps arriving within one 30s polling window both fire once.
+    final burstBase = DateTime.utc(2026, 12, 30, 9, 0, 0);
+    final burstSecond = DateTime.utc(2026, 12, 30, 9, 0, 15);
+    final burstTask = repo.createTask(
+      title: 'Burst task',
+      reminderAt: burstBase,
+      additionalReminders: [ReminderScheduleEntry.absolute(burstSecond)],
+    );
+    final burstDelivered = <String>[];
+    final burstPoll = DateTime.utc(2026, 12, 30, 9, 0, 30);
+    await service.checkDueReminders(
+      repo,
+      now: burstPoll,
+      onDueInApp: (t) => burstDelivered.add(t.id),
+    );
+    expect(burstDelivered, [burstTask.id, burstTask.id]);
+    await service.checkDueReminders(
+      repo,
+      now: burstPoll.add(const Duration(seconds: 30)),
+      onDueInApp: (t) => burstDelivered.add(t.id),
+    );
+    expect(burstDelivered, [burstTask.id, burstTask.id]);
   });
 
   // REQ-0028
   test('NotificationService builds native Windows selection actions and registers macOS categories', () async {
     String? registeredCatId;
     List<Map<String, String>>? registeredActions;
+    var shouldSucceed = true;
     final customService = NotificationService(
       registerMacOsCategory: (categoryId, actions) async {
         registeredCatId = categoryId;
         registeredActions = actions;
-        return true;
+        return shouldSucceed;
       },
     );
     addTearDown(customService.dispose);
@@ -181,6 +205,11 @@ void main() {
     expect(registeredActions, hasLength(6));
     expect(registeredActions!.first['id'], 'snooze|rel:5');
     expect(registeredActions!.last['id'], NotificationService.markDone);
+
+    // Falls back to defaultCategoryId if dynamic registration fails.
+    shouldSucceed = false;
+    final fallbackCatId = await customService.prepareMacOsCategoryForTask(task);
+    expect(fallbackCatId, NotificationService.defaultCategoryId);
 
     // Default task uses the static default category without dynamic registration override.
     registeredCatId = null;

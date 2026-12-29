@@ -157,22 +157,62 @@ class Task {
       reminderSnoozedUntil ??
       (allScheduledReminderTimes.isNotEmpty ? allScheduledReminderTimes.first : null);
 
+  /// Computes all distinct due UTC reminder/snooze timestamps at or before [now].
+  ///
+  /// While actively snoozed into the future (`reminderSnoozedUntil > now`), returns empty.
+  /// Once a snooze target has elapsed, includes `reminderSnoozedUntil` plus any scheduled
+  /// reminder strictly after `reminderSnoozedUntil` and at or before [now] (keeping earlier
+  /// snooze-suppressed timestamps suppressed).
+  static List<DateTime> computeDueReminderTimes({
+    required DateTime now,
+    DateTime? reminderAt,
+    DateTime? reminderSnoozedUntil,
+    List<ReminderScheduleEntry> additionalReminders = const [],
+  }) {
+    final nowUtc = now.toUtc();
+    final snoozeUtc = reminderSnoozedUntil?.toUtc();
+    if (snoozeUtc != null && snoozeUtc.isAfter(nowUtc)) {
+      return const [];
+    }
+    final seen = <int>{};
+    final due = <DateTime>[];
+    void addDue(DateTime? dt) {
+      if (dt == null) return;
+      final utc = dt.toUtc();
+      if (utc.isAfter(nowUtc)) return;
+      if (snoozeUtc != null && !utc.isAfter(snoozeUtc)) return;
+      if (seen.add(utc.microsecondsSinceEpoch)) {
+        due.add(utc);
+      }
+    }
+
+    if (snoozeUtc != null && !snoozeUtc.isAfter(nowUtc)) {
+      if (seen.add(snoozeUtc.microsecondsSinceEpoch)) {
+        due.add(snoozeUtc);
+      }
+    }
+    addDue(reminderAt);
+    for (final entry in additionalReminders) {
+      addDue(entry.resolve(baseReminderAt: reminderAt));
+    }
+    due.sort();
+    return due;
+  }
+
+  /// All distinct UTC reminder/snooze timestamps due at or before [now].
+  List<DateTime> dueReminderTimes(DateTime now) => computeDueReminderTimes(
+        now: now,
+        reminderAt: reminderAt,
+        reminderSnoozedUntil: reminderSnoozedUntil,
+        additionalReminders: additionalReminders,
+      );
+
   /// Latest reminder/snooze timestamp that is due at or before [now].
   ///
   /// Returns `null` while actively snoozed into the future or when no reminder is due.
   DateTime? activeDueReminderAt(DateTime now) {
-    final nowUtc = now.toUtc();
-    final snoozeUtc = reminderSnoozedUntil?.toUtc();
-    if (snoozeUtc != null && snoozeUtc.isAfter(nowUtc)) {
-      return null;
-    }
-    final candidates = <DateTime>[
-      ...allScheduledReminderTimes.where((t) => !t.isAfter(nowUtc)),
-      if (snoozeUtc != null && !snoozeUtc.isAfter(nowUtc)) snoozeUtc,
-    ];
-    if (candidates.isEmpty) return null;
-    candidates.sort();
-    return candidates.last;
+    final due = dueReminderTimes(now);
+    return due.isEmpty ? null : due.last;
   }
 
   /// All tags including those inherited from parent Project or Area.

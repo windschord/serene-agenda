@@ -208,6 +208,15 @@ final class NotificationCategoryBridge {
   private static let defaultCategoryId = "serene_agenda_reminder"
   private static let maxCategories = 64
 
+  private struct CategoryRequest {
+    let categoryId: String
+    let actions: [UNNotificationAction]
+    let result: FlutterResult
+  }
+
+  private var pendingRequests: [CategoryRequest] = []
+  private var isProcessing = false
+
   func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "dev.windschord.serene_agenda/notifications",
@@ -248,29 +257,51 @@ final class NotificationCategoryBridge {
       return UNNotificationAction(identifier: id, title: title, options: [])
     }
 
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else {
+        result(FlutterError(code: "disposed", message: "Bridge disposed", details: nil))
+        return
+      }
+      self.pendingRequests.append(
+        CategoryRequest(categoryId: categoryId, actions: unActions, result: result)
+      )
+      self.processNext()
+    }
+  }
+
+  private func processNext() {
+    guard #available(macOS 10.14, *), !isProcessing, !pendingRequests.isEmpty else {
+      return
+    }
+    isProcessing = true
+    let req = pendingRequests.removeFirst()
+
     let newCategory = UNNotificationCategory(
-      identifier: categoryId,
-      actions: unActions,
+      identifier: req.categoryId,
+      actions: req.actions,
       intentIdentifiers: [],
       options: []
     )
 
     let center = UNUserNotificationCenter.current()
-    center.getNotificationCategories { existing in
+    center.getNotificationCategories { [weak self] existing in
       var kept: [UNNotificationCategory] = []
       if let defaultCat = existing.first(where: { $0.identifier == Self.defaultCategoryId }),
-         categoryId != Self.defaultCategoryId {
+         req.categoryId != Self.defaultCategoryId {
         kept.append(defaultCat)
       }
       kept.append(newCategory)
       let remainingCapacity = max(0, Self.maxCategories - kept.count)
       let others = existing.filter {
-        $0.identifier != categoryId && $0.identifier != Self.defaultCategoryId
+        $0.identifier != req.categoryId && $0.identifier != Self.defaultCategoryId
       }
       kept.append(contentsOf: others.prefix(remainingCapacity))
       center.setNotificationCategories(Set(kept))
       DispatchQueue.main.async {
-        result(true)
+        req.result(true)
+        guard let self = self else { return }
+        self.isProcessing = false
+        self.processNext()
       }
     }
   }

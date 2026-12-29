@@ -77,6 +77,14 @@ class _TaskCardState extends State<TaskCard> {
         final choice = await RescheduleRepeatingDialog.show(context, res.startDate!);
         if (choice == null || !mounted) return;
         widget.controller.rescheduleRepeatingCopy(t.id, res.startDate!, choice);
+        widget.controller.updateTaskReminderSettings(
+          t.id,
+          reminderAt: res.reminderAt,
+          clearReminderAt: res.clearReminder || res.clearPrimaryReminder,
+          additionalReminders: res.additionalReminders,
+          clearAdditionalReminders: res.clearReminder,
+          snoozeOptions: res.snoozeOptions,
+        );
         return;
       }
     }

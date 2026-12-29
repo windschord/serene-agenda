@@ -1305,14 +1305,24 @@ class SereneAgendaRepository {
         );
       ''',
     );
-    final dueTasks = rows
-        .map(_mapTask)
-        .where((task) => task.activeDueReminderAt(now) != null)
-        .toList();
-    dueTasks.sort(
-      (a, b) => a.activeDueReminderAt(now)!.compareTo(b.activeDueReminderAt(now)!),
-    );
-    return dueTasks;
+    final dueEntries = <({Task task, DateTime earliestDue})>[];
+    for (final row in rows) {
+      final rawReminderAt = row['reminder_at'] as String?;
+      final rawSnoozedUntil = row['reminder_snoozed_until'] as String?;
+      final dueTimes = Task.computeDueReminderTimes(
+        now: now,
+        reminderAt: rawReminderAt != null ? DateTime.tryParse(rawReminderAt) : null,
+        reminderSnoozedUntil:
+            rawSnoozedUntil != null ? DateTime.tryParse(rawSnoozedUntil) : null,
+        additionalReminders: ReminderScheduleEntry.decodeList(
+          row['additional_reminders_json'] as String?,
+        ),
+      );
+      if (dueTimes.isEmpty) continue;
+      dueEntries.add((task: _mapTask(row), earliestDue: dueTimes.first));
+    }
+    dueEntries.sort((a, b) => a.earliestDue.compareTo(b.earliestDue));
+    return dueEntries.map((e) => e.task).toList();
   }
 
   Task snoozeReminder(String taskId, DateTime until) {

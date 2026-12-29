@@ -187,7 +187,7 @@ class HomeShell extends StatelessWidget {
                       child: Stack(
                         children: [
                           Positioned.fill(child: content),
-                          if (c.activeDueReminderTask != null)
+                          if (c.activeDueReminderTask case final dueTask?)
                             Positioned(
                               bottom: c.statusMessage != null ? 68 : 22,
                               left: 36,
@@ -216,7 +216,7 @@ class HomeShell extends StatelessWidget {
                                             const SizedBox(width: 6),
                                             Flexible(
                                               child: Text(
-                                                'リマインダー: ${c.activeDueReminderTask!.title}',
+                                                'リマインダー: ${dueTask.title}',
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
                                                   fontSize: 13,
@@ -230,9 +230,8 @@ class HomeShell extends StatelessWidget {
                                                 visualDensity: VisualDensity.compact,
                                               ),
                                               onPressed: () {
-                                                final taskId = c.activeDueReminderTask!.id;
-                                                c.dismissActiveDueReminder();
-                                                c.completeTask(taskId);
+                                                c.dismissActiveDueReminder(dueTask.id);
+                                                c.completeTask(dueTask.id);
                                               },
                                               child: const Text('完了', style: TextStyle(fontSize: 12)),
                                             ),
@@ -240,7 +239,7 @@ class HomeShell extends StatelessWidget {
                                               icon: const Icon(Icons.close, size: 15),
                                               tooltip: '閉じる',
                                               visualDensity: VisualDensity.compact,
-                                              onPressed: c.dismissActiveDueReminder,
+                                              onPressed: () => c.dismissActiveDueReminder(dueTask.id),
                                             ),
                                           ],
                                         ),
@@ -249,7 +248,7 @@ class HomeShell extends StatelessWidget {
                                           spacing: 6,
                                           runSpacing: 4,
                                           children: [
-                                            for (final opt in c.activeDueReminderTask!.effectiveSnoozeOptions)
+                                            for (final opt in dueTask.effectiveSnoozeOptions)
                                               ActionChip(
                                                 label: Text(
                                                   opt.labelJa,
@@ -257,7 +256,7 @@ class HomeShell extends StatelessWidget {
                                                 ),
                                                 visualDensity: VisualDensity.compact,
                                                 onPressed: () => c.snoozeReminderWithOption(
-                                                  c.activeDueReminderTask!.id,
+                                                  dueTask.id,
                                                   opt,
                                                 ),
                                               ),
