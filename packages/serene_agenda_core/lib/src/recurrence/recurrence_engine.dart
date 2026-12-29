@@ -2,6 +2,7 @@ import '../db/serene_agenda_repository.dart';
 import '../models/local_date.dart';
 import '../models/project.dart';
 import '../models/recurrence_rule.dart';
+import '../models/reminder_schedule.dart';
 import '../models/task.dart';
 
 /// Recurrence engine implementing repeating tasks & projects semantics.
@@ -564,6 +565,9 @@ class RecurrenceEngine {
     final reminderAt = rule.hasReminderTime
         ? appearDate.toDateTime(rule.reminderHour!, rule.reminderMinute!)
         : null;
+    final relativeReminders = template.additionalReminders
+        .where((e) => e.kind == ReminderTimeKind.relativeMinutes)
+        .toList();
     return repo.createTask(
       title: template.title,
       notes: template.notes,
@@ -573,6 +577,8 @@ class RecurrenceEngine {
       scheduleBucket: bucket,
       startDate: appearDate,
       reminderAt: reminderAt,
+      additionalReminders: relativeReminders,
+      snoozeOptions: template.snoozeOptions,
       deadline: rule.addDeadline ? nominalDate : null,
       estimatedMinutes: template.estimatedMinutes,
       repeatingTemplateId: template.id,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:serene_agenda_core/serene_agenda_core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,6 +67,7 @@ class SereneAgendaController extends ChangeNotifier {
   int _aiDrawerTabIndex = 0;
   ThemeMode _themeMode = ThemeMode.light;
   String? _statusMessage;
+  final List<String> _dueReminderTaskIds = [];
   bool _syncingCalendars = false;
   SereneAgendaMcpHttpServer? _mcpHttpServer;
   final Set<String> _collapsedAreaIds = {};
@@ -110,25 +112,23 @@ class SereneAgendaController extends ChangeNotifier {
     if (savedTheme == 'system') _themeMode = ThemeMode.system;
   }
 
+  // REQ-0027, REQ-0028: ネイティブ通知アクション応答および複数スヌーズ状態管理
   Future<void> initPlatformServices({bool startTimers = true}) async {
     recurrence.materializeDueOccurrences(_today);
     await notifications.initialize(
       onAction: (taskId, actionId) {
-        if (actionId == NotificationService.snooze15m) {
-          snoozeReminder(taskId, DateTime.now().add(const Duration(minutes: 15)));
-        } else if (actionId == NotificationService.snooze1h) {
-          snoozeReminder(taskId, DateTime.now().add(const Duration(hours: 1)));
-        } else if (actionId == NotificationService.snoozeTomorrow) {
-          snoozeReminder(taskId, _today.addDays(1).toDateTime(9, 0));
-        } else if (actionId == NotificationService.markDone) {
+        if (actionId == NotificationService.markDone) {
           completeTask(taskId);
+          return;
+        }
+        final target = NotificationService.resolveSnoozeAction(actionId);
+        if (target != null) {
+          snoozeReminder(taskId, target);
         }
       },
     );
     if (startTimers) {
-      notifications.startPolling(repo, onDueInApp: (task) {
-        showStatus('リマインダー: ${task.title}');
-      });
+      notifications.startPolling(repo, onDueInApp: showDueReminder);
       _dayRolloverTimer = Timer.periodic(const Duration(minutes: 5), (_) {
         final nowDay = LocalDate.today();
         if (nowDay != _today) {
@@ -152,6 +152,21 @@ class SereneAgendaController extends ChangeNotifier {
   int get aiDrawerTabIndex => _aiDrawerTabIndex;
   ThemeMode get themeMode => _themeMode;
   String? get statusMessage => _statusMessage;
+  Task? get activeDueReminderTask {
+    final nowUtc = DateTime.now().toUtc();
+    for (final id in _dueReminderTaskIds) {
+      final task = repo.getTask(id);
+      if (task == null || !task.isOpen || task.isTrashed || !task.hasAnyReminder) {
+        continue;
+      }
+      final snoozeUtc = task.reminderSnoozedUntil?.toUtc();
+      if (snoozeUtc != null && snoozeUtc.isAfter(nowUtc)) {
+        continue;
+      }
+      return task;
+    }
+    return null;
+  }
   bool get syncingCalendars => _syncingCalendars;
   bool get isMcpHttpRunning => _mcpHttpServer?.isRunning ?? false;
   int? get mcpHttpPort => _mcpHttpServer?.port;
@@ -282,6 +297,37 @@ class SereneAgendaController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _pruneDueReminderQueue() {
+    final nowUtc = DateTime.now().toUtc();
+    _dueReminderTaskIds.removeWhere((id) {
+      final task = repo.getTask(id);
+      if (task == null || !task.isOpen || task.isTrashed || !task.hasAnyReminder) {
+        return true;
+      }
+      final snoozeUtc = task.reminderSnoozedUntil?.toUtc();
+      return snoozeUtc != null && snoozeUtc.isAfter(nowUtc);
+    });
+  }
+
+  void showDueReminder(Task task) {
+    if (!_dueReminderTaskIds.contains(task.id)) {
+      _dueReminderTaskIds.add(task.id);
+    }
+    _pruneDueReminderQueue();
+    _statusMessage = 'リマインダー: ${task.title}';
+    notifyListeners();
+  }
+
+  void dismissActiveDueReminder([String? taskId]) {
+    if (taskId != null) {
+      _dueReminderTaskIds.remove(taskId);
+    } else if (_dueReminderTaskIds.isNotEmpty) {
+      _dueReminderTaskIds.removeAt(0);
+    }
+    _pruneDueReminderQueue();
+    notifyListeners();
+  }
+
   // Task CRUD
   Task createTask({
     required String title,
@@ -332,6 +378,8 @@ class SereneAgendaController extends ChangeNotifier {
   void completeTask(String id) {
     recurrence.completeTaskWithRecurrence(id, DateTime.now());
     if (_expandedTaskId == id) _expandedTaskId = null;
+    _dueReminderTaskIds.remove(id);
+    _pruneDueReminderQueue();
     showStatus('タスクを完了しました');
   }
 
@@ -343,12 +391,16 @@ class SereneAgendaController extends ChangeNotifier {
   void cancelTask(String id) {
     repo.updateTask(id, status: TaskStatus.canceled);
     if (_expandedTaskId == id) _expandedTaskId = null;
+    _dueReminderTaskIds.remove(id);
+    _pruneDueReminderQueue();
     showStatus('タスクをキャンセル済みにしました');
   }
 
   void trashTask(String id) {
     repo.trashTask(id);
     if (_expandedTaskId == id) _expandedTaskId = null;
+    _dueReminderTaskIds.remove(id);
+    _pruneDueReminderQueue();
     showStatus('ゴミ箱へ移動しました');
   }
 
@@ -359,12 +411,33 @@ class SereneAgendaController extends ChangeNotifier {
 
   void emptyTrash() {
     repo.emptyTrash();
+    _pruneDueReminderQueue();
     showStatus('ゴミ箱を空にしました');
   }
 
   void logCompleted() {
     final count = repo.logCompletedTasks();
     showStatus('$count件をログブックに記録しました');
+  }
+
+  bool _didReminderScheduleChange(
+    Task? existing, {
+    DateTime? reminderAt,
+    bool clearReminderAt = false,
+    List<ReminderScheduleEntry>? additionalReminders,
+    bool clearAdditionalReminders = false,
+  }) {
+    if (existing == null) return clearReminderAt || clearAdditionalReminders;
+    final nextReminderAt =
+        clearReminderAt ? null : (reminderAt?.toUtc() ?? existing.reminderAt?.toUtc());
+    final nextAdditional = clearAdditionalReminders
+        ? const <ReminderScheduleEntry>[]
+        : (additionalReminders ?? existing.additionalReminders);
+    final primaryChanged =
+        existing.reminderAt?.toUtc() != nextReminderAt;
+    final additionalChanged =
+        !listEquals(existing.additionalReminders, nextAdditional);
+    return primaryChanged || additionalChanged;
   }
 
   void scheduleTask(
@@ -374,7 +447,18 @@ class SereneAgendaController extends ChangeNotifier {
     bool clearStartDate = false,
     DateTime? reminderAt,
     bool clearReminderAt = false,
+    List<ReminderScheduleEntry>? additionalReminders,
+    bool clearAdditionalReminders = false,
+    List<SnoozeOption>? snoozeOptions,
   }) {
+    final existing = repo.getTask(id);
+    final reminderChanged = _didReminderScheduleChange(
+      existing,
+      reminderAt: reminderAt,
+      clearReminderAt: clearReminderAt,
+      additionalReminders: additionalReminders,
+      clearAdditionalReminders: clearAdditionalReminders,
+    );
     repo.updateTask(
       id,
       scheduleBucket: bucket,
@@ -382,8 +466,41 @@ class SereneAgendaController extends ChangeNotifier {
       clearStartDate: clearStartDate,
       reminderAt: reminderAt,
       clearReminderAt: clearReminderAt,
-      clearReminderSnoozedUntil: clearReminderAt,
+      additionalReminders: additionalReminders,
+      clearAdditionalReminders: clearAdditionalReminders,
+      snoozeOptions: snoozeOptions,
+      clearReminderSnoozedUntil: reminderChanged,
     );
+    _pruneDueReminderQueue();
+    notifyListeners();
+  }
+
+  void updateTaskReminderSettings(
+    String id, {
+    DateTime? reminderAt,
+    bool clearReminderAt = false,
+    List<ReminderScheduleEntry>? additionalReminders,
+    bool clearAdditionalReminders = false,
+    List<SnoozeOption>? snoozeOptions,
+  }) {
+    final existing = repo.getTask(id);
+    final reminderChanged = _didReminderScheduleChange(
+      existing,
+      reminderAt: reminderAt,
+      clearReminderAt: clearReminderAt,
+      additionalReminders: additionalReminders,
+      clearAdditionalReminders: clearAdditionalReminders,
+    );
+    repo.updateTask(
+      id,
+      reminderAt: reminderAt,
+      clearReminderAt: clearReminderAt,
+      additionalReminders: additionalReminders,
+      clearAdditionalReminders: clearAdditionalReminders,
+      snoozeOptions: snoozeOptions,
+      clearReminderSnoozedUntil: reminderChanged,
+    );
+    _pruneDueReminderQueue();
     notifyListeners();
   }
 
@@ -461,7 +578,16 @@ class SereneAgendaController extends ChangeNotifier {
 
   void snoozeReminder(String taskId, DateTime until) {
     repo.snoozeReminder(taskId, until);
+    _dueReminderTaskIds.remove(taskId);
+    _pruneDueReminderQueue();
     showStatus('リマインダーをスヌーズしました');
+  }
+
+  void snoozeReminderWithOption(String taskId, SnoozeOption option, {DateTime? now}) {
+    repo.snoozeReminderWithOption(taskId, option, now: now);
+    _dueReminderTaskIds.remove(taskId);
+    _pruneDueReminderQueue();
+    showStatus('${option.labelJa}にスヌーズしました');
   }
 
   void reorderTasks(List<String> orderedIds, {bool todayOrder = false}) {

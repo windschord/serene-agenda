@@ -1,9 +1,11 @@
 import Cocoa
 import EventKit
 import FlutterMacOS
+import UserNotifications
 
 class MainFlutterWindow: NSWindow {
   private var eventKitBridge: EventKitBridge?
+  private var notificationCategoryBridge: NotificationCategoryBridge?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -17,6 +19,10 @@ class MainFlutterWindow: NSWindow {
     let bridge = EventKitBridge()
     bridge.register(with: flutterViewController.engine.binaryMessenger)
     self.eventKitBridge = bridge
+
+    let notifBridge = NotificationCategoryBridge()
+    notifBridge.register(with: flutterViewController.engine.binaryMessenger)
+    self.notificationCategoryBridge = notifBridge
 
     super.awakeFromNib()
   }
@@ -193,3 +199,111 @@ final class EventKitBridge {
     return String(format: "#%02X%02X%02X", r, g, b)
   }
 }
+
+// REQ-0028: タスクごとのカスタムスヌーズ候補とOSネイティブ通知アクション
+/// Registers dynamic macOS `UNNotificationCategory` definitions over
+/// `dev.windschord.serene_agenda/notifications` so each task can expose
+/// custom snooze options directly in OS notification banners.
+final class NotificationCategoryBridge {
+  private static let defaultCategoryId = "serene_agenda_reminder"
+  private static let maxCategories = 64
+
+  private struct CategoryRequest {
+    let categoryId: String
+    let actions: [UNNotificationAction]
+    let result: FlutterResult
+  }
+
+  private var pendingRequests: [CategoryRequest] = []
+  private var isProcessing = false
+
+  func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "dev.windschord.serene_agenda/notifications",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(FlutterError(code: "disposed", message: "Bridge disposed", details: nil))
+        return
+      }
+      switch call.method {
+      case "registerCategory":
+        self.registerCategory(arguments: call.arguments, result: result)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func registerCategory(arguments: Any?, result: @escaping FlutterResult) {
+    guard #available(macOS 10.14, *) else {
+      result(false)
+      return
+    }
+    guard let args = arguments as? [String: Any],
+          let categoryId = args["categoryId"] as? String,
+          !categoryId.isEmpty,
+          let rawActions = args["actions"] as? [[String: Any]] else {
+      result(FlutterError(code: "invalid_args", message: "categoryId and actions are required", details: nil))
+      return
+    }
+
+    let unActions: [UNNotificationAction] = rawActions.compactMap { entry in
+      guard let id = entry["id"] as? String, !id.isEmpty,
+            let title = entry["title"] as? String, !title.isEmpty else {
+        return nil
+      }
+      return UNNotificationAction(identifier: id, title: title, options: [])
+    }
+
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else {
+        result(FlutterError(code: "disposed", message: "Bridge disposed", details: nil))
+        return
+      }
+      self.pendingRequests.append(
+        CategoryRequest(categoryId: categoryId, actions: unActions, result: result)
+      )
+      self.processNext()
+    }
+  }
+
+  private func processNext() {
+    guard #available(macOS 10.14, *), !isProcessing, !pendingRequests.isEmpty else {
+      return
+    }
+    isProcessing = true
+    let req = pendingRequests.removeFirst()
+
+    let newCategory = UNNotificationCategory(
+      identifier: req.categoryId,
+      actions: req.actions,
+      intentIdentifiers: [],
+      options: []
+    )
+
+    let center = UNUserNotificationCenter.current()
+    center.getNotificationCategories { [weak self] existing in
+      var kept: [UNNotificationCategory] = []
+      if let defaultCat = existing.first(where: { $0.identifier == Self.defaultCategoryId }),
+         req.categoryId != Self.defaultCategoryId {
+        kept.append(defaultCat)
+      }
+      kept.append(newCategory)
+      let remainingCapacity = max(0, Self.maxCategories - kept.count)
+      let others = existing.filter {
+        $0.identifier != req.categoryId && $0.identifier != Self.defaultCategoryId
+      }
+      kept.append(contentsOf: others.prefix(remainingCapacity))
+      center.setNotificationCategories(Set(kept))
+      DispatchQueue.main.async {
+        req.result(true)
+        guard let self = self else { return }
+        self.isProcessing = false
+        self.processNext()
+      }
+    }
+  }
+}
+

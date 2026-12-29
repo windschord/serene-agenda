@@ -401,13 +401,14 @@ requirements: [
 		title:     "30秒ポーリングのリマインダー通知とスヌーズ"
 		statement: "リマインダー時刻が設定されたタスクを監視する時、システムは30秒間隔で期限到来を判定してOSローカル通知を発行し、15分後・1時間後・翌日9:00のスヌーズ設定時刻まで再通知を抑止しなければならない"
 		type:      "functional"
-		status:    "active"
+		status:    "superseded"
 		priority:  "must"
 		stories:   ["US-003"]
 		rationale: {
-			why:        "開始時刻を逃さずに通知しつつ、今すぐ着手できない場合は意図的に再通知させるため"
-			source:     "docs/SPECIFICATION.md / notification_service.dart（初期実装からの抽出）"
-			decided_at: "2026-12-28"
+			why:         "開始時刻を逃さずに通知しつつ、今すぐ着手できない場合は意図的に再通知させるため"
+			retired_why: "タスクごとの複数リマインダー時刻とカスタムスヌーズ候補・OSネイティブ通知アクションへ拡張するため REQ-0027・REQ-0028 に置換（2026-12-29 ユーザー承認済み）"
+			source:      "docs/SPECIFICATION.md / notification_service.dart（初期実装からの抽出）"
+			decided_at:  "2026-12-28"
 		}
 		terms: ["リマインダー", "開始日", "タスク"]
 		tags:  ["schedule", "notifications"]
@@ -753,6 +754,77 @@ requirements: [
 			{
 				kind: "test"
 				ref:  "packages/serene_agenda_core/test/repository_test.dart::Opening legacy v1 DB migrates headings, checklist_items, and tags to sync_version idempotently"
+			},
+		]
+	},
+	{
+		id:         "REQ-0027"
+		title:      "タスクごとの複数リマインダー・自動再通知スケジュールと30秒ポーリング"
+		statement:  "リマインダーが設定されたタスクを監視する時、システムはタスクごとに指定された複数の通知時刻（基準時刻に対する相対時間および絶対時刻の両方）を30秒間隔で判定し、未完了タスクの到来時刻ごとに1回ずつOSローカル通知を発行し、スヌーズ操作時は指定されたスヌーズ先時刻まで再通知を抑止しなければならない"
+		type:       "functional"
+		status:     "active"
+		priority:   "must"
+		stories:    ["US-003"]
+		supersedes: ["REQ-0014"]
+		rationale: {
+			why:        "タスクの緊急度や作業リズムに合わせて複数回の段階的な再通知を行いつつ、スヌーズ操作時は意図した時刻まで再通知を抑止するため"
+			source:     "ユーザー要求変更承認（2026-12-29 / TASK-008 / Issue #13）"
+			decided_at: "2026-12-29"
+		}
+		terms: ["リマインダー", "開始日", "タスク"]
+		tags:  ["schedule", "notifications"]
+		measures: [
+			{
+				subject: "schedule.reminder.poll_interval"
+				op:      "=="
+				value:   30
+				unit:    "s"
+			},
+		]
+		verification: [
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/repository_test.dart::Multi-reminder schedules fire relative and absolute times and respect snooze"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/notification_service_test.dart::checkDueReminders notifies once per scheduled reminder timestamp and respects snooze"
+			},
+		]
+	},
+	{
+		id:         "REQ-0028"
+		title:      "タスクごとのカスタムスヌーズ候補とOSネイティブ通知アクション"
+		statement:  "タスクのリマインダー通知を発行またはスヌーズ設定を編集する時、システムはタスクごとに複数のスヌーズ候補（相対時間および絶対時刻の両方、未設定時は既定の15分後・1時間後・翌日9:00）を保持し、アプリ内UIに加えてmacOSの動的UNNotificationCategoryおよびWindowsのToastネイティブ選択入力・アクションボタンへ反映し、選択された時刻へスヌーズしなければならない"
+		type:       "functional"
+		status:     "active"
+		priority:   "must"
+		stories:    ["US-003"]
+		supersedes: ["REQ-0014"]
+		rationale: {
+			why:        "タスク固有のスヌーズ選択肢をOSネイティブ通知およびアプリ内UIから直接選べるようにし、再通知操作の摩擦を減らすため"
+			source:     "ユーザー要求変更承認（2026-12-29 / TASK-008 / Issue #13）"
+			decided_at: "2026-12-29"
+		}
+		terms: ["リマインダー", "タスク"]
+		tags:  ["schedule", "notifications", "macos", "windows"]
+		verification: [
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/repository_test.dart::Task custom snooze options persist, export/import, and copy on recurrence"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/notification_service_test.dart::NotificationService builds native Windows selection actions and registers macOS categories"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/reminder_snooze_widget_test.dart::WhenPopoverDialog and HomeShell support per-task multiple reminders and custom snooze options"
+			},
+			{
+				kind:   "manual"
+				ref:    "macOS・Windows実機でのタスク別カスタムスヌーズネイティブ通知アクションと複数リマインダー確認"
+				method: "device"
 			},
 		]
 	},

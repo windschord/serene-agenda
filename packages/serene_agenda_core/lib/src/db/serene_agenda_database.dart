@@ -123,7 +123,7 @@ class SereneAgendaDatabase {
     );
   }
 
-  // REQ-0026: Idempotent v1 -> v2 migration adding sync_version to headings, checklist_items, and tags.
+  // REQ-0026, REQ-0027, REQ-0028: Idempotent v1 -> v2 (sync_version) and v2 -> v3 (multi-reminder & snooze options) migrations.
   static void _migrateSchema(Database db) {
     for (final table in ['headings', 'checklist_items', 'tags']) {
       final cols = db.select('PRAGMA table_info($table);').map((r) => r['name']).toSet();
@@ -132,6 +132,13 @@ class SereneAgendaDatabase {
           'ALTER TABLE $table ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 1;',
         );
       }
+    }
+    final taskCols = db.select('PRAGMA table_info(tasks);').map((r) => r['name']).toSet();
+    if (!taskCols.contains('additional_reminders_json')) {
+      db.execute('ALTER TABLE tasks ADD COLUMN additional_reminders_json TEXT;');
+    }
+    if (!taskCols.contains('snooze_options_json')) {
+      db.execute('ALTER TABLE tasks ADD COLUMN snooze_options_json TEXT;');
     }
   }
 

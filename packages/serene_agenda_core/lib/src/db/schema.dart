@@ -4,7 +4,7 @@
 /// All SQL string literals strictly use single quotes for compatibility with
 /// `sqlcipher_flutter_libs` (`SQLITE_DQS=0` on Windows/Linux).
 class SereneAgendaSchema {
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
 
   static const List<String> createStatements = [
     '''
@@ -75,6 +75,8 @@ class SereneAgendaSchema {
       start_date TEXT,
       reminder_at TEXT,
       reminder_snoozed_until TEXT,
+      additional_reminders_json TEXT,
+      snooze_options_json TEXT,
       deadline TEXT,
       estimated_minutes INTEGER,
       completed_at TEXT,

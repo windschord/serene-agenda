@@ -9,6 +9,7 @@ import '../models/heading.dart';
 import '../models/local_date.dart';
 import '../models/project.dart';
 import '../models/recurrence_rule.dart';
+import '../models/reminder_schedule.dart';
 import '../models/tag.dart';
 import '../models/task.dart';
 import 'serene_agenda_database.dart';
@@ -636,6 +637,8 @@ class SereneAgendaRepository {
     ScheduleBucket? scheduleBucket,
     LocalDate? startDate,
     DateTime? reminderAt,
+    List<ReminderScheduleEntry> additionalReminders = const [],
+    List<SnoozeOption> snoozeOptions = const [],
     LocalDate? deadline,
     int? estimatedMinutes,
     int? sortOrder,
@@ -663,11 +666,12 @@ class SereneAgendaRepository {
         '''
         INSERT INTO tasks (
           id, title, notes, status, area_id, project_id, heading_id,
-          schedule_bucket, start_date, reminder_at, deadline, estimated_minutes,
+          schedule_bucket, start_date, reminder_at, additional_reminders_json,
+          snooze_options_json, deadline, estimated_minutes,
           sort_order, today_sort_order, is_repeating_template,
           repeating_template_id, recurrence_rule_json, recurrence_paused,
           next_occurrence_date, ai_metadata_json, created_at, updated_at, sync_version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1);
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1);
         ''',
         [
           taskId,
@@ -680,6 +684,8 @@ class SereneAgendaRepository {
           resolvedBucket.name,
           startDate?.toIsoString(),
           reminderAt?.toUtc().toIso8601String(),
+          ReminderScheduleEntry.encodeList(additionalReminders),
+          SnoozeOption.encodeList(snoozeOptions),
           deadline?.toIsoString(),
           estimatedMinutes,
           order,
@@ -733,6 +739,10 @@ class SereneAgendaRepository {
     bool clearReminderAt = false,
     DateTime? reminderSnoozedUntil,
     bool clearReminderSnoozedUntil = false,
+    List<ReminderScheduleEntry>? additionalReminders,
+    bool clearAdditionalReminders = false,
+    List<SnoozeOption>? snoozeOptions,
+    bool clearSnoozeOptions = false,
     LocalDate? deadline,
     bool clearDeadline = false,
     int? estimatedMinutes,
@@ -774,6 +784,7 @@ class SereneAgendaRepository {
       UPDATE tasks SET
         title = ?, notes = ?, status = ?, area_id = ?, project_id = ?, heading_id = ?,
         schedule_bucket = ?, start_date = ?, reminder_at = ?, reminder_snoozed_until = ?,
+        additional_reminders_json = ?, snooze_options_json = ?,
         deadline = ?, estimated_minutes = ?, completed_at = ?, trashed_at = ?, logged_at = ?,
         sort_order = ?, today_sort_order = ?, is_repeating_template = ?,
         repeating_template_id = ?, recurrence_rule_json = ?, recurrence_paused = ?,
@@ -796,6 +807,12 @@ class SereneAgendaRepository {
                 : (reminderSnoozedUntil ?? existing.reminderSnoozedUntil))
             ?.toUtc()
             .toIso8601String(),
+        ReminderScheduleEntry.encodeList(
+          clearAdditionalReminders ? const [] : (additionalReminders ?? existing.additionalReminders),
+        ),
+        SnoozeOption.encodeList(
+          clearSnoozeOptions ? const [] : (snoozeOptions ?? existing.snoozeOptions),
+        ),
         (clearDeadline ? null : (deadline ?? existing.deadline))?.toIsoString(),
         clearEstimatedMinutes ? null : (estimatedMinutes ?? existing.estimatedMinutes),
         nextCompleted?.toUtc().toIso8601String(),
@@ -1274,25 +1291,51 @@ class SereneAgendaRepository {
   // Reminders
   // ---------------------------------------------------------------------------
 
+  // REQ-0027, REQ-0028: タスクごとの複数リマインダー時刻とカスタムスヌーズ候補
   List<Task> getPendingReminders(DateTime now) {
-    final nowUtc = now.toUtc().toIso8601String();
     final rows = db.raw.select(
       '''
       SELECT * FROM tasks
       WHERE status = 'open' AND trashed_at IS NULL AND deleted_at IS NULL
         AND is_repeating_template = 0
-        AND COALESCE(reminder_snoozed_until, reminder_at) IS NOT NULL
-        AND COALESCE(reminder_snoozed_until, reminder_at) <= ?
-      ORDER BY COALESCE(reminder_snoozed_until, reminder_at) ASC;
+        AND (
+          reminder_at IS NOT NULL
+          OR reminder_snoozed_until IS NOT NULL
+          OR additional_reminders_json IS NOT NULL
+        );
       ''',
-      [nowUtc],
     );
-    return rows.map(_mapTask).toList();
+    final dueEntries = <({Task task, DateTime earliestDue})>[];
+    for (final row in rows) {
+      final rawReminderAt = row['reminder_at'] as String?;
+      final rawSnoozedUntil = row['reminder_snoozed_until'] as String?;
+      final dueTimes = Task.computeDueReminderTimes(
+        now: now,
+        reminderAt: rawReminderAt != null ? DateTime.tryParse(rawReminderAt) : null,
+        reminderSnoozedUntil:
+            rawSnoozedUntil != null ? DateTime.tryParse(rawSnoozedUntil) : null,
+        additionalReminders: ReminderScheduleEntry.decodeList(
+          row['additional_reminders_json'] as String?,
+        ),
+      );
+      if (dueTimes.isEmpty) continue;
+      dueEntries.add((task: _mapTask(row), earliestDue: dueTimes.first));
+    }
+    dueEntries.sort((a, b) => a.earliestDue.compareTo(b.earliestDue));
+    return dueEntries.map((e) => e.task).toList();
   }
 
-  // REQ-0014: 30秒ポーリングのリマインダー通知とスヌーズ
   Task snoozeReminder(String taskId, DateTime until) {
     return updateTask(taskId, reminderSnoozedUntil: until.toUtc());
+  }
+
+  Task snoozeReminderWithOption(
+    String taskId,
+    SnoozeOption option, {
+    DateTime? now,
+  }) {
+    final target = option.resolveTarget(now ?? DateTime.now());
+    return snoozeReminder(taskId, target);
   }
 
   Task clearReminder(String taskId) {
@@ -1300,6 +1343,7 @@ class SereneAgendaRepository {
       taskId,
       clearReminderAt: true,
       clearReminderSnoozedUntil: true,
+      clearAdditionalReminders: true,
     );
   }
 
@@ -1618,6 +1662,12 @@ class SereneAgendaRepository {
       reminderSnoozedUntil: row['reminder_snoozed_until'] != null
           ? DateTime.parse(row['reminder_snoozed_until'] as String)
           : null,
+      additionalReminders: ReminderScheduleEntry.decodeList(
+        row['additional_reminders_json'] as String?,
+      ),
+      snoozeOptions: SnoozeOption.decodeList(
+        row['snooze_options_json'] as String?,
+      ),
       deadline: LocalDate.tryParse(row['deadline'] as String?),
       estimatedMinutes: (row['estimated_minutes'] as num?)?.toInt(),
       completedAt: row['completed_at'] != null ? DateTime.parse(row['completed_at'] as String) : null,

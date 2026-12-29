@@ -123,24 +123,69 @@ void main() {
     expect(repo.getLogbook().map((x) => x.id), contains(done.id));
   });
 
-  // REQ-0014
-  test('Reminders respect snooze timestamps', () {
-    final now = DateTime.utc(2026, 12, 27, 10, 0);
+  // REQ-0027
+  test('Multi-reminder schedules fire relative and absolute times and respect snooze', () {
+    final base = DateTime.utc(2026, 12, 29, 10, 0);
+    final absSecond = DateTime.utc(2026, 12, 29, 11, 30);
     final t = repo.createTask(
       title: 'Call dentist',
-      reminderAt: now.subtract(const Duration(minutes: 5)),
+      reminderAt: base,
+      additionalReminders: [
+        ReminderScheduleEntry.relativeMinutes(15), // 10:15
+        ReminderScheduleEntry.absolute(absSecond), // 11:30
+      ],
     );
-    expect(repo.getPendingReminders(now).map((x) => x.id), [t.id]);
 
-    repo.snoozeReminder(t.id, now.add(const Duration(hours: 1)));
-    expect(repo.getPendingReminders(now), isEmpty);
-    expect(repo.getPendingReminders(now.add(const Duration(hours: 2))).map((x) => x.id), [t.id]);
+    // Before first reminder.
+    expect(repo.getPendingReminders(base.subtract(const Duration(minutes: 1))), isEmpty);
+    // At base reminder (10:00).
+    expect(repo.getPendingReminders(base).single.activeDueReminderAt(base), base);
+
+    // Snooze until 10:20 suppresses the 10:15 relative reminder.
+    final snoozeTarget = DateTime.utc(2026, 12, 29, 10, 20);
+    repo.snoozeReminder(t.id, snoozeTarget);
+    expect(repo.getPendingReminders(DateTime.utc(2026, 12, 29, 10, 15)), isEmpty);
+    // Fires again at snooze target (10:20).
+    expect(repo.getPendingReminders(snoozeTarget).single.activeDueReminderAt(snoozeTarget), snoozeTarget);
+    // Later absolute reminder (11:30) becomes the latest due timestamp.
+    expect(repo.getPendingReminders(absSecond).single.activeDueReminderAt(absSecond), absSecond);
+
+    // Completed and trashed tasks must not trigger reminders.
+    final completed = repo.createTask(
+      title: 'Done reminder',
+      status: TaskStatus.completed,
+      reminderAt: base,
+    );
+    final trashed = repo.createTask(title: 'Trashed reminder', reminderAt: base);
+    repo.trashTask(trashed.id);
+    final futureOnly = repo.createTask(
+      title: 'Future reminder',
+      reminderAt: absSecond.add(const Duration(hours: 2)),
+    );
+    final pendingIds = repo.getPendingReminders(absSecond).map((x) => x.id).toSet();
+    expect(pendingIds, contains(t.id));
+    expect(pendingIds, isNot(contains(completed.id)));
+    expect(pendingIds, isNot(contains(trashed.id)));
+    expect(pendingIds, isNot(contains(futureOnly.id)));
+
+    // Two distinct timestamps inside one 30s polling window must both be returned.
+    final burstBase = DateTime.utc(2026, 12, 29, 9, 0, 0);
+    final burstSecond = DateTime.utc(2026, 12, 29, 9, 0, 15);
+    final burstTask = repo.createTask(
+      title: 'Burst reminders',
+      reminderAt: burstBase,
+      additionalReminders: [ReminderScheduleEntry.absolute(burstSecond)],
+    );
+    expect(
+      burstTask.dueReminderTimes(DateTime.utc(2026, 12, 29, 9, 0, 30)),
+      [burstBase, burstSecond],
+    );
   });
 
   // REQ-0026
   test('Schema v2 includes sync_version on all 6 core tables and increments on updates and soft deletes', () {
     final versionRow = db.raw.select("SELECT value FROM schema_meta WHERE key = 'schema_version';");
-    expect(versionRow.single['value'], '2');
+    expect(versionRow.single['value'], '3');
 
     for (final table in ['areas', 'projects', 'headings', 'tasks', 'checklist_items', 'tags']) {
       final cols = db.raw.select('PRAGMA table_info($table);').map((r) => r['name']).toSet();
@@ -240,8 +285,11 @@ void main() {
     final migrated = SereneAgendaDatabase.openFile(dbPath);
     expect(
       migrated.raw.select("SELECT value FROM schema_meta WHERE key = 'schema_version';").single['value'],
-      '2',
+      '3',
     );
+    final migratedTaskCols =
+        migrated.raw.select('PRAGMA table_info(tasks);').map((r) => r['name']).toSet();
+    expect(migratedTaskCols, containsAll(['additional_reminders_json', 'snooze_options_json']));
     expect(
       migrated.raw.select("SELECT title, sync_version FROM headings WHERE id = 'h1';").single['sync_version'],
       1,
@@ -271,5 +319,85 @@ void main() {
       'LegacyTag',
     );
     reopened.close();
+  });
+
+  // REQ-0028
+  test('Task custom snooze options persist, export/import, and copy on recurrence', () {
+    final defaultTask = repo.createTask(title: 'Default options');
+    expect(defaultTask.snoozeOptions, isEmpty);
+    expect(defaultTask.effectiveSnoozeOptions, SnoozeOption.defaults);
+
+    final absTarget = DateTime.utc(2026, 12, 30, 15, 0);
+    final options = [
+      SnoozeOption.relativeMinutes(5),
+      SnoozeOption.timeOfDay(hour: 14, minute: 30),
+      SnoozeOption.timeOfDay(hour: 9, minute: 0, dayOffset: 1),
+      SnoozeOption.absolute(absTarget),
+    ];
+    final task = repo.createTask(
+      title: 'Custom snooze task',
+      reminderAt: DateTime.utc(2026, 12, 29, 9, 0),
+      additionalReminders: [
+        ReminderScheduleEntry.relativeMinutes(20),
+        ReminderScheduleEntry.absolute(DateTime.utc(2026, 12, 29, 12, 0)),
+      ],
+      snoozeOptions: options,
+    );
+
+    final reloaded = repo.getTask(task.id)!;
+    expect(reloaded.snoozeOptions, options);
+    expect(reloaded.additionalReminders, hasLength(2));
+
+    // Encode/decode tokens round-trip and reject malformed inputs.
+    for (final opt in options) {
+      expect(SnoozeOption.decodeActionToken(opt.encodeActionToken()), opt);
+    }
+    expect(SnoozeOption.decodeActionToken('rel:0'), isNull);
+    expect(SnoozeOption.decodeActionToken('tod:0:25:00'), isNull);
+    expect(SnoozeOption.decodeActionToken('invalid'), isNull);
+
+    // timeOfDay rolls over to next day when already passed today.
+    final nowLocal = DateTime(2026, 12, 29, 15, 0);
+    final rolled = SnoozeOption.timeOfDay(hour: 14, minute: 30).resolveTarget(nowLocal).toLocal();
+    expect(rolled, DateTime(2026, 12, 30, 14, 30));
+
+    // snoozeReminderWithOption sets reminderSnoozedUntil using relative option.
+    final baseUtc = DateTime.utc(2026, 12, 29, 9, 0);
+    final snoozed = repo.snoozeReminderWithOption(task.id, options.first, now: baseUtc);
+    expect(snoozed.reminderSnoozedUntil, DateTime.utc(2026, 12, 29, 9, 5));
+
+    // Export/import preserves additionalReminders and snoozeOptions.
+    final json = ExportService(repo).exportJson();
+    final importDb = SereneAgendaDatabase.inMemory();
+    addTearDown(importDb.close);
+    final importRepo = SereneAgendaRepository(importDb);
+    ExportService(importRepo).importJson(json);
+    final imported = importRepo.getTask(task.id)!;
+    expect(imported.snoozeOptions, options);
+    expect(imported.additionalReminders, hasLength(2));
+
+    // Recurrence materialization copies snoozeOptions and relative additionalReminders only.
+    const today = LocalDate(2026, 12, 29);
+    final template = repo.createTask(
+      title: 'Repeating reminder',
+      isRepeatingTemplate: true,
+      nextOccurrenceDate: today,
+      recurrenceRule: const RecurrenceRule(
+        mode: RecurrenceMode.regular,
+        frequency: RecurrenceFrequency.daily,
+        interval: 1,
+        reminderHour: 8,
+        reminderMinute: 0,
+      ),
+      additionalReminders: [
+        ReminderScheduleEntry.relativeMinutes(30),
+        ReminderScheduleEntry.absolute(DateTime.utc(2026, 12, 29, 13, 0)),
+      ],
+      snoozeOptions: options,
+    );
+    RecurrenceEngine(repo).materializeDueOccurrences(today);
+    final spawned = repo.listAllTasks().singleWhere((t) => t.repeatingTemplateId == template.id);
+    expect(spawned.snoozeOptions, options);
+    expect(spawned.additionalReminders, [ReminderScheduleEntry.relativeMinutes(30)]);
   });
 }
