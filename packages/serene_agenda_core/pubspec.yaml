@@ -1,6 +1,6 @@
 name: serene_agenda_core
 description: Pure Dart core engine for Serene Agenda — AI-native, local-first GTD desktop app. Zero Flutter, zero Node.js.
-version: 0.1.0
+version: 0.1.0 # x-release-please-version
 publish_to: none
 
 environment:
