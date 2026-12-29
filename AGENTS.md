@@ -56,6 +56,22 @@ cd packages/serene_agenda_core && dart analyze && dart test
 cd packages/serene_agenda_app && flutter analyze && flutter test
 ```
 
+## 4. ブランチ保護・リリース運用
+
+### `main` ブランチ保護（GitHub Ruleset `dafault`）
+
+- PR 必須（一人運用のため必須承認数 `0`、会話の未解決スレッド解消必須）、最新 `main` 追従必須（`strict_required_status_checks_policy: true`）、force push 禁止・削除禁止、CodeQL（`high_or_higher` / `errors`）必須。
+- 必須ステータスチェック（10 件）: `stage1-spec`, `stage2-regenerate`, `stage3-trace`, `stage4-acceptance`, `release-freeze`, `pr-checks`, `test`, `build-macos`, `build-windows`, `human-review-gate`。
+- `stage5-formal`（`spec/model/` 未使用のため省略）と `human-review-nightly` は必須チェックに含めない。
+
+### 自動リリース（`release-please`）
+
+- `.github/workflows/release-please.yml`・`release-please-config.json`・`.release-please-manifest.json`・`version.txt` を使用し、`release-type: "simple"`（`bump-minor-pre-major: true`）で管理する。
+- `extra-files`（`type: "generic"`）により、`packages/serene_agenda_core/pubspec.yaml` と `packages/serene_agenda_app/pubspec.yaml` の `# x-release-please-version` 行を同期する。
+- 認証は `GITHUB_TOKEN` を使用する（リポジトリ設定 `Allow GitHub Actions to create and approve pull requests` を有効化済み）。
+- `GITHUB_TOKEN` が作成・更新したリリース用 PR（`release-please--*`）では CI が承認待ちになるため、マージ直前に人が画面の「Approve workflows to run」を押す（または遅れていれば `gh pr update-branch <PR番号>` で取り込む）。
+- **リリース用 PR のマージはリリースの承認**であり、必ず人が行う（AI はユーザーの明示的な指示がある場合のみ実行する）。タグ作成直前に `human-review --check` が再実行されるため、未確認・期限切れ・要再確認がある間はタグと GitHub Release は作成されない。
+
 ## 作業時チェック
 
 コードか文書かを問わず、プルリクを作るときとレビューを頼む前に、次の問いへ答える。答えはプルリク本文の「作業時チェック」に、番号と見出しをそろえて1つずつ書く。空欄があると CI（`pr-checks`）が落ちる。
