@@ -66,6 +66,7 @@ class SereneAgendaController extends ChangeNotifier {
   int _aiDrawerTabIndex = 0;
   ThemeMode _themeMode = ThemeMode.light;
   String? _statusMessage;
+  Task? _activeDueReminderTask;
   bool _syncingCalendars = false;
   SereneAgendaMcpHttpServer? _mcpHttpServer;
   final Set<String> _collapsedAreaIds = {};
@@ -110,25 +111,26 @@ class SereneAgendaController extends ChangeNotifier {
     if (savedTheme == 'system') _themeMode = ThemeMode.system;
   }
 
+  // REQ-0027, REQ-0028: ネイティブ通知アクション応答および複数スヌーズ状態管理
   Future<void> initPlatformServices({bool startTimers = true}) async {
     recurrence.materializeDueOccurrences(_today);
     await notifications.initialize(
       onAction: (taskId, actionId) {
-        if (actionId == NotificationService.snooze15m) {
-          snoozeReminder(taskId, DateTime.now().add(const Duration(minutes: 15)));
-        } else if (actionId == NotificationService.snooze1h) {
-          snoozeReminder(taskId, DateTime.now().add(const Duration(hours: 1)));
-        } else if (actionId == NotificationService.snoozeTomorrow) {
-          snoozeReminder(taskId, _today.addDays(1).toDateTime(9, 0));
-        } else if (actionId == NotificationService.markDone) {
+        if (actionId == NotificationService.markDone) {
+          if (_activeDueReminderTask?.id == taskId) {
+            _activeDueReminderTask = null;
+          }
           completeTask(taskId);
+          return;
+        }
+        final target = NotificationService.resolveSnoozeAction(actionId);
+        if (target != null) {
+          snoozeReminder(taskId, target);
         }
       },
     );
     if (startTimers) {
-      notifications.startPolling(repo, onDueInApp: (task) {
-        showStatus('リマインダー: ${task.title}');
-      });
+      notifications.startPolling(repo, onDueInApp: showDueReminder);
       _dayRolloverTimer = Timer.periodic(const Duration(minutes: 5), (_) {
         final nowDay = LocalDate.today();
         if (nowDay != _today) {
@@ -152,6 +154,7 @@ class SereneAgendaController extends ChangeNotifier {
   int get aiDrawerTabIndex => _aiDrawerTabIndex;
   ThemeMode get themeMode => _themeMode;
   String? get statusMessage => _statusMessage;
+  Task? get activeDueReminderTask => _activeDueReminderTask;
   bool get syncingCalendars => _syncingCalendars;
   bool get isMcpHttpRunning => _mcpHttpServer?.isRunning ?? false;
   int? get mcpHttpPort => _mcpHttpServer?.port;
@@ -282,6 +285,17 @@ class SereneAgendaController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void showDueReminder(Task task) {
+    _activeDueReminderTask = task;
+    _statusMessage = 'リマインダー: ${task.title}';
+    notifyListeners();
+  }
+
+  void dismissActiveDueReminder() {
+    _activeDueReminderTask = null;
+    notifyListeners();
+  }
+
   // Task CRUD
   Task createTask({
     required String title,
@@ -374,7 +388,12 @@ class SereneAgendaController extends ChangeNotifier {
     bool clearStartDate = false,
     DateTime? reminderAt,
     bool clearReminderAt = false,
+    List<ReminderScheduleEntry>? additionalReminders,
+    bool clearAdditionalReminders = false,
+    List<SnoozeOption>? snoozeOptions,
   }) {
+    final reminderChanged =
+        clearReminderAt || clearAdditionalReminders || reminderAt != null || additionalReminders != null;
     repo.updateTask(
       id,
       scheduleBucket: bucket,
@@ -382,7 +401,10 @@ class SereneAgendaController extends ChangeNotifier {
       clearStartDate: clearStartDate,
       reminderAt: reminderAt,
       clearReminderAt: clearReminderAt,
-      clearReminderSnoozedUntil: clearReminderAt,
+      additionalReminders: additionalReminders,
+      clearAdditionalReminders: clearAdditionalReminders,
+      snoozeOptions: snoozeOptions,
+      clearReminderSnoozedUntil: reminderChanged,
     );
     notifyListeners();
   }
@@ -461,7 +483,18 @@ class SereneAgendaController extends ChangeNotifier {
 
   void snoozeReminder(String taskId, DateTime until) {
     repo.snoozeReminder(taskId, until);
+    if (_activeDueReminderTask?.id == taskId) {
+      _activeDueReminderTask = null;
+    }
     showStatus('リマインダーをスヌーズしました');
+  }
+
+  void snoozeReminderWithOption(String taskId, SnoozeOption option, {DateTime? now}) {
+    repo.snoozeReminderWithOption(taskId, option, now: now);
+    if (_activeDueReminderTask?.id == taskId) {
+      _activeDueReminderTask = null;
+    }
+    showStatus('${option.labelJa}にスヌーズしました');
   }
 
   void reorderTasks(List<String> orderedIds, {bool todayOrder = false}) {

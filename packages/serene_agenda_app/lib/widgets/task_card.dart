@@ -63,6 +63,8 @@ class _TaskCardState extends State<TaskCard> {
       initialBucket: t.scheduleBucket,
       initialDate: t.startDate,
       initialReminderAt: t.reminderAt,
+      initialAdditionalReminders: t.additionalReminders,
+      initialSnoozeOptions: t.snoozeOptions,
     );
     if (res == null || !mounted) return;
 
@@ -85,7 +87,10 @@ class _TaskCardState extends State<TaskCard> {
       startDate: res.startDate,
       clearStartDate: res.clearDate,
       reminderAt: res.reminderAt,
-      clearReminderAt: res.clearReminder,
+      clearReminderAt: res.clearReminder || res.clearPrimaryReminder,
+      additionalReminders: res.additionalReminders,
+      clearAdditionalReminders: res.clearReminder,
+      snoozeOptions: res.snoozeOptions,
     );
   }
 
@@ -231,13 +236,24 @@ class _TaskCardState extends State<TaskCard> {
                                           : Theme.of(context).textTheme.bodySmall?.color,
                                     ),
                                   ],
-                                  if (t.reminderAt != null && t.isOpen) ...[
+                                  if (t.hasAnyReminder && t.isOpen) ...[
                                     const SizedBox(width: 5),
                                     const Icon(
                                       Icons.notifications_active_outlined,
                                       size: 13,
                                       color: SereneAgendaColors.inboxBlue,
                                     ),
+                                    if (t.allScheduledReminderTimes.length > 1) ...[
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '${t.allScheduledReminderTimes.length}',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: SereneAgendaColors.inboxBlue,
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ],
                               ),
@@ -492,6 +508,29 @@ class _TaskCardState extends State<TaskCard> {
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
+                        if (t.hasAnyReminder && t.isOpen)
+                          PopupMenuButton<SnoozeOption>(
+                            tooltip: 'スヌーズ',
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.snooze, size: 14),
+                                  SizedBox(width: 4),
+                                  Text('スヌーズ', style: TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                            onSelected: (option) => c.snoozeReminderWithOption(t.id, option),
+                            itemBuilder: (_) => [
+                              for (final option in t.effectiveSnoozeOptions)
+                                PopupMenuItem(
+                                  value: option,
+                                  child: Text(option.labelJa),
+                                ),
+                            ],
+                          ),
                         PopupMenuButton<String>(
                           tooltip: 'プロジェクト / エリアへ移動',
                           child: const Padding(

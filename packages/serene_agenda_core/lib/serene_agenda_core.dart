@@ -28,6 +28,7 @@ export 'src/models/heading.dart';
 export 'src/models/local_date.dart';
 export 'src/models/project.dart';
 export 'src/models/recurrence_rule.dart';
+export 'src/models/reminder_schedule.dart';
 export 'src/models/tag.dart';
 export 'src/models/task.dart';
 export 'src/nlp/natural_date_parser.dart';

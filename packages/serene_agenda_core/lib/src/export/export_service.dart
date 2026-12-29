@@ -131,6 +131,8 @@ class ExportService {
           scheduleBucket: t.scheduleBucket,
           startDate: t.startDate,
           reminderAt: t.reminderAt,
+          additionalReminders: t.additionalReminders,
+          snoozeOptions: t.snoozeOptions,
           deadline: t.deadline,
           estimatedMinutes: t.estimatedMinutes,
           sortOrder: t.sortOrder,

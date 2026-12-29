@@ -187,6 +187,88 @@ class HomeShell extends StatelessWidget {
                       child: Stack(
                         children: [
                           Positioned.fill(child: content),
+                          if (c.activeDueReminderTask != null)
+                            Positioned(
+                              bottom: c.statusMessage != null ? 68 : 22,
+                              left: 36,
+                              right: 88,
+                              child: Align(
+                                alignment: Alignment.bottomLeft,
+                                child: Material(
+                                  key: const Key('due_reminder_banner'),
+                                  elevation: 6,
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.notifications_active,
+                                              size: 16,
+                                              color: SereneAgendaColors.inboxBlue,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                'リマインダー: ${c.activeDueReminderTask!.title}',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            TextButton(
+                                              style: TextButton.styleFrom(
+                                                visualDensity: VisualDensity.compact,
+                                              ),
+                                              onPressed: () {
+                                                final taskId = c.activeDueReminderTask!.id;
+                                                c.dismissActiveDueReminder();
+                                                c.completeTask(taskId);
+                                              },
+                                              child: const Text('完了', style: TextStyle(fontSize: 12)),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.close, size: 15),
+                                              tooltip: '閉じる',
+                                              visualDensity: VisualDensity.compact,
+                                              onPressed: c.dismissActiveDueReminder,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            for (final opt in c.activeDueReminderTask!.effectiveSnoozeOptions)
+                                              ActionChip(
+                                                label: Text(
+                                                  opt.labelJa,
+                                                  style: const TextStyle(fontSize: 11.5),
+                                                ),
+                                                visualDensity: VisualDensity.compact,
+                                                onPressed: () => c.snoozeReminderWithOption(
+                                                  c.activeDueReminderTask!.id,
+                                                  opt,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (c.statusMessage != null)
                             Positioned(
                               bottom: 22,

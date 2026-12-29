@@ -3,6 +3,7 @@ import 'checklist_item.dart';
 import 'local_date.dart';
 import 'project.dart';
 import 'recurrence_rule.dart';
+import 'reminder_schedule.dart';
 import 'tag.dart';
 
 enum TaskStatus {
@@ -47,6 +48,8 @@ class Task {
   final LocalDate? startDate;
   final DateTime? reminderAt;
   final DateTime? reminderSnoozedUntil;
+  final List<ReminderScheduleEntry> additionalReminders;
+  final List<SnoozeOption> snoozeOptions;
   final LocalDate? deadline;
   final int? estimatedMinutes;
   final DateTime? completedAt;
@@ -85,6 +88,8 @@ class Task {
     this.startDate,
     this.reminderAt,
     this.reminderSnoozedUntil,
+    this.additionalReminders = const [],
+    this.snoozeOptions = const [],
     this.deadline,
     this.estimatedMinutes,
     this.completedAt,
@@ -116,8 +121,59 @@ class Task {
   bool get isTrashed => trashedAt != null;
   bool get isRepeatingCopy => repeatingTemplateId != null && !isRepeatingTemplate;
 
+  // REQ-0027, REQ-0028: 複数リマインダー時刻・カスタムスヌーズ候補の解決
+  /// Custom snooze choices configured on this task, falling back to defaults.
+  List<SnoozeOption> get effectiveSnoozeOptions =>
+      snoozeOptions.isNotEmpty ? snoozeOptions : SnoozeOption.defaults;
+
+  /// All distinct UTC reminder timestamps scheduled on this task in ascending order.
+  List<DateTime> get allScheduledReminderTimes {
+    final seen = <int>{};
+    final result = <DateTime>[];
+    void addUnique(DateTime? dt) {
+      if (dt == null) return;
+      final utc = dt.toUtc();
+      if (seen.add(utc.microsecondsSinceEpoch)) {
+        result.add(utc);
+      }
+    }
+
+    addUnique(reminderAt);
+    for (final entry in additionalReminders) {
+      addUnique(entry.resolve(baseReminderAt: reminderAt));
+    }
+    result.sort();
+    return result;
+  }
+
+  /// Whether this task has a primary, additional, or snoozed reminder.
+  bool get hasAnyReminder =>
+      reminderAt != null ||
+      additionalReminders.isNotEmpty ||
+      reminderSnoozedUntil != null;
+
   /// Effective reminder firing time (respecting snooze).
-  DateTime? get effectiveReminderAt => reminderSnoozedUntil ?? reminderAt;
+  DateTime? get effectiveReminderAt =>
+      reminderSnoozedUntil ??
+      (allScheduledReminderTimes.isNotEmpty ? allScheduledReminderTimes.first : null);
+
+  /// Latest reminder/snooze timestamp that is due at or before [now].
+  ///
+  /// Returns `null` while actively snoozed into the future or when no reminder is due.
+  DateTime? activeDueReminderAt(DateTime now) {
+    final nowUtc = now.toUtc();
+    final snoozeUtc = reminderSnoozedUntil?.toUtc();
+    if (snoozeUtc != null && snoozeUtc.isAfter(nowUtc)) {
+      return null;
+    }
+    final candidates = <DateTime>[
+      ...allScheduledReminderTimes.where((t) => !t.isAfter(nowUtc)),
+      if (snoozeUtc != null && !snoozeUtc.isAfter(nowUtc)) snoozeUtc,
+    ];
+    if (candidates.isEmpty) return null;
+    candidates.sort();
+    return candidates.last;
+  }
 
   /// All tags including those inherited from parent Project or Area.
   List<Tag> get effectiveTags {
@@ -152,6 +208,8 @@ class Task {
     bool clearReminderAt = false,
     DateTime? reminderSnoozedUntil,
     bool clearReminderSnoozedUntil = false,
+    List<ReminderScheduleEntry>? additionalReminders,
+    List<SnoozeOption>? snoozeOptions,
     LocalDate? deadline,
     bool clearDeadline = false,
     int? estimatedMinutes,
@@ -200,6 +258,8 @@ class Task {
       reminderSnoozedUntil: clearReminderSnoozedUntil
           ? null
           : (reminderSnoozedUntil ?? this.reminderSnoozedUntil),
+      additionalReminders: additionalReminders ?? this.additionalReminders,
+      snoozeOptions: snoozeOptions ?? this.snoozeOptions,
       deadline: clearDeadline ? null : (deadline ?? this.deadline),
       estimatedMinutes: clearEstimatedMinutes
           ? null
@@ -251,6 +311,9 @@ class Task {
         'reminderAt': reminderAt?.toUtc().toIso8601String(),
         'reminderSnoozedUntil':
             reminderSnoozedUntil?.toUtc().toIso8601String(),
+        'additionalReminders':
+            additionalReminders.map((e) => e.toJson()).toList(),
+        'snoozeOptions': snoozeOptions.map((o) => o.toJson()).toList(),
         'deadline': deadline?.toIsoString(),
         'estimatedMinutes': estimatedMinutes,
         'completedAt': completedAt?.toUtc().toIso8601String(),
@@ -293,6 +356,14 @@ class Task {
         reminderSnoozedUntil: json['reminderSnoozedUntil'] != null
             ? DateTime.parse(json['reminderSnoozedUntil'] as String)
             : null,
+        additionalReminders: (json['additionalReminders'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ReminderScheduleEntry.fromJson)
+            .toList(),
+        snoozeOptions: (json['snoozeOptions'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(SnoozeOption.fromJson)
+            .toList(),
         deadline: LocalDate.tryParse(json['deadline'] as String?),
         estimatedMinutes: (json['estimatedMinutes'] as num?)?.toInt(),
         completedAt: json['completedAt'] != null
