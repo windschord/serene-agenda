@@ -14,10 +14,35 @@ import '../models/tag.dart';
 import '../models/task.dart';
 import 'serene_agenda_database.dart';
 
+// REQ-0024: 秘密情報のOSセキュアストレージ分離
+// REQ-0025: プリペアドステートメントと単一引用符リテラル統一
 /// Complete local-first GTD repository on SQLite/SQLCipher.
 class SereneAgendaRepository {
   final SereneAgendaDatabase db;
   final Uuid _uuid = const Uuid();
+
+  static final RegExp _camelBoundary = RegExp(r'([a-z0-9])([A-Z])');
+  static final RegExp _forbiddenSecretKeyPattern = RegExp(
+    r'(^|[._-])('
+    r'secret|password|passwd|passphrase|caldav_pw|'
+    r'api_key|apikey|encryption_key|cipher_key|db_key|private_key|'
+    r'access_token|refresh_token|bearer_token|auth_token|oauth_token|id_token|mcp_token'
+    r')($|[._-])'
+    r'|(^|[._-])token$',
+  );
+
+  static String _normalizeSettingKey(String key) => key
+      .trim()
+      .replaceAllMapped(_camelBoundary, (m) => '${m[1]}_${m[2]}')
+      .toLowerCase();
+
+  /// Returns true if [key] names a secret credential/key that must be stored
+  /// in OS secure storage (`SecureSecretStore`) rather than `app_settings` (REQ-0024).
+  static bool isForbiddenSecretSettingKey(String key) {
+    final normalized = _normalizeSettingKey(key);
+    if (normalized.isEmpty) return false;
+    return _forbiddenSecretKeyPattern.hasMatch(normalized);
+  }
 
   SereneAgendaRepository(this.db);
 
@@ -38,6 +63,13 @@ class SereneAgendaRepository {
   }
 
   void setSetting(String key, String value) {
+    if (isForbiddenSecretSettingKey(key)) {
+      throw ArgumentError.value(
+        key,
+        'key',
+        'Secret values must be stored in OS secure storage (SecureSecretStore), not app_settings (REQ-0024).',
+      );
+    }
     db.raw.execute(
       'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);',
       [key, value],
@@ -1455,7 +1487,12 @@ class SereneAgendaRepository {
   // Internal mappers & helpers
   // ---------------------------------------------------------------------------
 
+  static const Set<String> _sortableTables = {'areas', 'projects', 'tags', 'tasks'};
+
   int _nextSortOrder(String table) {
+    if (!_sortableTables.contains(table)) {
+      throw ArgumentError.value(table, 'table', 'Unsupported table for sort_order lookup.');
+    }
     final rows = db.raw.select('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM $table;');
     return (rows.first['n'] as num).toInt();
   }

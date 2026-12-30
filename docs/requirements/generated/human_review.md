@@ -4,7 +4,4 @@
 
 | 分類 | 対象 | 内容 |
 |------|------|------|
-| 検証手段の確認 | REQ-0022 | review(CIのSecurity auditステップ（package.json / package-lock.json / node_modulesの不在検査）) 形だけでなく、要求を確かめる手段になっているか |
-| 検証手段の確認 | REQ-0024 | review(secure_secret_store.dartとapp_settings書き込み箇所の監査) 形だけでなく、要求を確かめる手段になっているか |
-| 検証手段の確認 | REQ-0025 | review(schema.dartおよびserene_agenda_repository.dartのSQL監査) 形だけでなく、要求を確かめる手段になっているか |
 | 未確認 | REQ-0028 | manual(macOS・Windows実機でのタスク別カスタムスヌーズネイティブ通知アクションと複数リマインダー確認, device) 未確認 |
