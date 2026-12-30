@@ -143,6 +143,42 @@ class Registry:
         return int(self.policy.get("stale_days", DEFAULT_STALE_DAYS))
 
 
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """SafeLoader subclass that rejects duplicate mapping keys (E-LOAD)."""
+
+
+def _construct_unique_mapping(loader: _UniqueKeySafeLoader, node: yaml.nodes.MappingNode, deep: bool = False):
+    seen: set = set()
+    for key_node, _ in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            continue
+        key = loader.construct_object(key_node, deep=deep)
+        try:
+            hash(key)
+        except TypeError as exc:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"found unhashable key: {key!r}",
+                key_node.start_mark,
+            ) from exc
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"duplicate key: {key!r}",
+                key_node.start_mark,
+            )
+        seen.add(key)
+    return loader.construct_mapping(node, deep=deep)
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_unique_mapping,
+)
+
+
 def load_registry(root: Path) -> Registry:
     """root 配下の YAML を再帰的に読み込んでマージする（generated/ は除外）."""
     reg = Registry()
@@ -157,7 +193,7 @@ def load_registry(root: Path) -> Registry:
     )
     for path in files:
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueKeySafeLoader)
         except (yaml.YAMLError, ValueError) as exc:
             reg.load_errors.append((str(path), f"YAMLパースエラー: {exc}"))
             continue
@@ -433,13 +469,15 @@ def check_schema(reg: Registry) -> list[dict]:
                 out.append(finding(LEVEL_ERROR, "E-SCHEMA", rid, f"verification.kind が不正です: {v['kind']!r}"))
 
         for m in r.get("measures") or []:
+            val = m.get("value")
             if (not isinstance(m.get("subject"), str) or not m["subject"]
                     or not isinstance(m.get("op"), str) or m["op"] not in OPS
-                    or not isinstance(m.get("value"), (int, float))
-                    or isinstance(m.get("value"), bool)):
+                    or not isinstance(val, (int, float))
+                    or isinstance(val, bool)
+                    or (isinstance(val, float) and not math.isfinite(val))):
                 out.append(finding(
                     LEVEL_ERROR, "E-SCHEMA", rid,
-                    "measures には subject（文字列）/ op（比較演算子）/ value（数値）が必要です"))
+                    "measures には subject（文字列）/ op（比較演算子）/ value（有限の数値）が必要です"))
 
         for key in ("asserts", "forbids"):
             for a in r.get(key) or []:
@@ -679,7 +717,8 @@ def check_numeric_conflicts(reg: Registry) -> list[dict]:
         for m in r.get("measures") or []:
             if not isinstance(m.get("op"), str) or m["op"] not in OPS:
                 continue
-            if not isinstance(m.get("value"), (int, float)) or isinstance(m.get("value"), bool):
+            val = m.get("value")
+            if not isinstance(val, (int, float)) or isinstance(val, bool) or (isinstance(val, float) and not math.isfinite(val)):
                 continue
             # subject が欠落・非文字列の場合は check_schema が E-SCHEMA を出すため、
             # ここでは意味検査の対象から外す（辞書キーにできない値で落とさない）。
@@ -886,9 +925,10 @@ def check_coverage(reg: Registry, check_tests: bool, repo_root: Path) -> list[di
     for sid, s in reg.stories.items():
         if s.get("status") in {"dropped"}:
             continue
-        if not reg.story_reqs(sid):
+        live_only = s.get("status") != "done"
+        if not reg.story_reqs(sid, live_only=live_only):
             out.append(finding(LEVEL_ERROR, "E-ORPHAN-US", sid,
-                               "受入条件となる有効な要求が1件もありません",
+                               "受入条件となる有効な要求が1件もありません" if live_only else "紐付く要求が1件もありません",
                                "このストーリーを満たす要求に stories: [<このID>] を追加してください"))
     return out
 
@@ -1064,9 +1104,10 @@ def gen_index(reg: Registry) -> str:
              "|----|--------|--------|----------|------|----------|"]
     for sid in sorted(reg.stories):
         s = reg.stories[sid]
+        reqs = reg.story_reqs(sid) or (reg.story_reqs(sid, live_only=False) if s.get("status") == "done" else [])
         lines.append(_row(
             sid, s.get("as_a"), s.get("i_want"), s.get("so_that"),
-            STATUS_LABEL.get(s.get("status"), s.get("status")), _link_list(reg.story_reqs(sid))))
+            STATUS_LABEL.get(s.get("status"), s.get("status")), _link_list(reqs)))
 
     lines += ["", "## 要求", "",
               "| ID | 種別 | 優先度 | 状態 | 要求文 | 理由 | ストーリー | 検証 |",
@@ -1108,9 +1149,10 @@ def gen_traceability(reg: Registry) -> str:
     covered: set[str] = set()
     for sid in sorted(reg.stories):
         # dropped は達成対象から外れているため、合格条件の表に載せない
-        if reg.stories[sid].get("status") == "dropped":
+        status = reg.stories[sid].get("status")
+        if status == "dropped":
             continue
-        acc = reg.story_reqs(sid)
+        acc = reg.story_reqs(sid) or (reg.story_reqs(sid, live_only=False) if status == "done" else [])
         if not acc:
             lines.append(_row(sid, "(なし)", "-", "**未定義**"))
             continue
@@ -1237,7 +1279,10 @@ def collect_human_items(reg: Registry, today: datetime.date | None = None) -> li
             elif state == "changed":
                 items.append(("要再確認", rid, f"{how} 最終確認 {last}（{who}）のあとで要求文・制約・検証手段が変わった"))
     for sid, s in sorted(reg.stories.items()):
-        if s.get("status") != "dropped" and not reg.story_reqs(sid):
+        if s.get("status") == "dropped":
+            continue
+        live_only = s.get("status") != "done"
+        if not reg.story_reqs(sid, live_only=live_only):
             items.append(("要求欠落の疑い", sid, "ストーリーを満たす要求がない"))
     return items
 
@@ -1477,7 +1522,9 @@ def run_stats(reg: Registry) -> int:
     """要求・ストーリー・用語の件数サマリを出力する."""
     counts: dict[str, int] = {}
     for r in reg.requirements.values():
-        counts[r.get("status", "?")] = counts.get(r.get("status", "?"), 0) + 1
+        raw_status = r.get("status")
+        key = "?" if raw_status is None or raw_status == "" else str(raw_status)
+        counts[key] = counts.get(key, 0) + 1
     print(f"要求: {len(reg.requirements)} 件")
     for status in sorted(counts):
         print(f"  {status}: {counts[status]}")

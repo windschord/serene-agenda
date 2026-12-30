@@ -44,10 +44,11 @@ DEPENDENCY_FILES = [
     "pyproject.toml", "requirements*.txt", "uv.lock", "poetry.lock", "go.mod", "go.sum", "Gemfile", "Gemfile.lock",
     "pom.xml", "build.gradle*", "idf_component.yml", "dependencies.lock", "sdkconfig.defaults*", "platformio.ini",
     ".gitmodules", "Dockerfile*", "compose*.yml", "compose*.yaml", "docker-compose*.yml", "docker-compose*.yaml",
+    "pubspec.yaml", "pubspec.lock",
 ]
 # これらを変えたら、10（手順・規則・CI・要求文）を「該当なし」にできない
 PROCEDURE_FILES = [
-    ".github/workflows/*", ".github/actions/*", "CLAUDE.md", "pr_checks.py", "PULL_REQUEST_TEMPLATE.md", "pull_request_template.md",
+    ".github/workflows/*", ".github/actions/*", "AGENTS.md", "CLAUDE.md", "pr_checks.py", "PULL_REQUEST_TEMPLATE.md", "pull_request_template.md",
     "docs/requirements/*.yaml", "spec/*.cue",
 ]
 # どんな変更でも確かめられるので、「該当なし」にできない
@@ -155,7 +156,7 @@ def matches(path: str, patterns: list[str]) -> bool:
 def check_answers(body: str, files: list[str], procedure: list[str]) -> list[str]:
     lines = section(body)
     if lines is None:
-        return [f"本文に「## {HEADING}」という見出しがありません（後ろに言葉を足した見出しは読みません）。CLAUDE.md の「{HEADING}」のとおり、10個の答えを書いてください"]
+        return [f"本文に「## {HEADING}」という見出しがありません（後ろに言葉を足した見出しは読みません）。AGENTS.md（または CLAUDE.md）の「{HEADING}」のとおり、10個の答えを書いてください"]
     found = items(lines)
     if not found:
         return [f"番号の付いた答えが1つもありません。「1. **{LABELS[1]}:** 答え」の形で、1行ずつ書いてください（表や見出しでは読めません）"]

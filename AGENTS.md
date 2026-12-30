@@ -49,11 +49,14 @@ cue export ./spec --out yaml > docs/requirements/requirements.yaml
 /usr/bin/python3 scripts/reqctl.py human-review --check --allow-unconfirmed
 /usr/bin/python3 scripts/reqctl.py stats
 
+# SDD 運用スクリプト単体テスト
+/usr/bin/python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
 # コアエンジン
-cd packages/serene_agenda_core && dart analyze && dart test
+(cd packages/serene_agenda_core && dart analyze && dart test)
 
 # デスクトップアプリ
-cd packages/serene_agenda_app && flutter analyze && flutter test
+(cd packages/serene_agenda_app && flutter analyze && flutter test)
 ```
 
 ## 4. ブランチ保護・リリース運用
