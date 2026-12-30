@@ -663,8 +663,8 @@ requirements: [
 		tags: ["platform", "security"]
 		verification: [
 			{
-				kind: "review"
-				ref:  "CIのSecurity auditステップ（package.json / package-lock.json / node_modulesの不在検査）"
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/security_constraints_test.dart::REQ-0022 enforces zero Node.js/npm/WebView dependencies and native macOS/Windows CI builds"
 			},
 		]
 	},
@@ -705,8 +705,20 @@ requirements: [
 		tags: ["security", "storage"]
 		verification: [
 			{
-				kind: "review"
-				ref:  "secure_secret_store.dartとapp_settings書き込み箇所の監査"
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/security_constraints_test.dart::REQ-0024 rejects secret keys from app_settings while allowing non-secret settings"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/security_constraints_test.dart::REQ-0024 static audit ensures all app_settings writes use non-secret keys only"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/secure_secret_store_test.dart::REQ-0024 OsSecureSecretStore delegates read, write, and delete to FlutterSecureStorage"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/secure_secret_store_test.dart::REQ-0024 SereneAgendaController stores CalDAV passwords, MCP tokens, and LLM API keys only in SecureSecretStore"
 			},
 		]
 	},
@@ -726,8 +738,12 @@ requirements: [
 		tags: ["security", "storage"]
 		verification: [
 			{
-				kind: "review"
-				ref:  "schema.dartおよびserene_agenda_repository.dartのSQL監査"
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/security_constraints_test.dart::REQ-0025 static audit enforces single-quoted SQL literals and prepared statements across all SQL call sites"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/security_constraints_test.dart::REQ-0025 runtime prepared statements resist SQL injection payloads"
 			},
 		]
 	},
