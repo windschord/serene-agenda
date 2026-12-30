@@ -148,9 +148,10 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
 
 
 def _construct_unique_mapping(loader: _UniqueKeySafeLoader, node: yaml.nodes.MappingNode, deep: bool = False):
-    loader.flatten_mapping(node)
     seen: set = set()
     for key_node, _ in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            continue
         key = loader.construct_object(key_node, deep=deep)
         try:
             hash(key)
@@ -473,7 +474,7 @@ def check_schema(reg: Registry) -> list[dict]:
                     or not isinstance(m.get("op"), str) or m["op"] not in OPS
                     or not isinstance(val, (int, float))
                     or isinstance(val, bool)
-                    or not math.isfinite(val)):
+                    or (isinstance(val, float) and not math.isfinite(val))):
                 out.append(finding(
                     LEVEL_ERROR, "E-SCHEMA", rid,
                     "measures には subject（文字列）/ op（比較演算子）/ value（有限の数値）が必要です"))
@@ -717,7 +718,7 @@ def check_numeric_conflicts(reg: Registry) -> list[dict]:
             if not isinstance(m.get("op"), str) or m["op"] not in OPS:
                 continue
             val = m.get("value")
-            if not isinstance(val, (int, float)) or isinstance(val, bool) or not math.isfinite(val):
+            if not isinstance(val, (int, float)) or isinstance(val, bool) or (isinstance(val, float) and not math.isfinite(val)):
                 continue
             # subject が欠落・非文字列の場合は check_schema が E-SCHEMA を出すため、
             # ここでは意味検査の対象から外す（辞書キーにできない値で落とさない）。

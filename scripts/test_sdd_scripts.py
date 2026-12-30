@@ -246,6 +246,54 @@ requirements:
         self.assertIn("REQ-0003", schema_targets)
         self.assertNotIn("REQ-0004", schema_targets)
 
+    def test_yaml_merge_override_allowed(self) -> None:
+        yaml_text = """
+terms:
+  - &base
+    name: 基準
+    definition: 元の定義
+  - <<: *base
+    name: 別項目
+"""
+        reg, _ = _load_yaml_text(yaml_text)
+        self.assertEqual(reg.load_errors, [])
+        self.assertIn("基準", reg.terms)
+        self.assertIn("別項目", reg.terms)
+        self.assertEqual(reg.terms["別項目"]["definition"], "元の定義")
+
+    def test_huge_integer_measures_value_does_not_overflow(self) -> None:
+        huge = "1" + "0" * 400
+        yaml_text = f"""
+stories:
+  - id: US-001
+    as_a: ユーザー
+    i_want: 大きな整数制約を扱いたい
+    so_that: OverflowErrorで検査が止まらない
+    status: active
+requirements:
+  - id: REQ-0001
+    title: Huge int measure
+    statement: 巨大な整数でも検証が完了しなければならない
+    type: quality
+    status: active
+    priority: must
+    stories: [US-001]
+    measures:
+      - subject: capacity
+        op: "<="
+        value: {huge}
+    rationale:
+      why: 整数は有限なのでfloat変換によるOverflowErrorを避けるため
+    verification:
+      - kind: review
+        ref: schema-check
+"""
+        reg, root = _load_yaml_text(yaml_text)
+        self.assertEqual(reg.load_errors, [])
+        findings = reqctl.run_validate(reg, False, root)
+        errors = [f for f in findings if f["level"] == reqctl.LEVEL_ERROR]
+        self.assertEqual(errors, [])
+
     def test_done_story_with_only_retired_reqs_allowed(self) -> None:
         for retired_status in ("deprecated", "superseded"):
             with self.subTest(retired_status=retired_status):
