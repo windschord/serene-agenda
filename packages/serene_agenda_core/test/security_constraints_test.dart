@@ -289,9 +289,14 @@ List<String> _auditAppSettingsSource(String relPath, String content) {
   final isRepo = relPath.endsWith('packages/serene_agenda_core/lib/src/db/serene_agenda_repository.dart');
   final isSchema = relPath.endsWith('packages/serene_agenda_core/lib/src/db/schema.dart');
 
+  const appSettingsTarget =
+      r'(?:(?:\[[^\]]+\]|`[^`]+`|"[^"]+"|[A-Za-z_][A-Za-z0-9_]*)\s*\.\s*)?'
+      r'(?:\[app_settings\]|`app_settings`|"app_settings"|app_settings(?![A-Za-z0-9_]))';
+
   if (!isRepo && !isSchema) {
     final directSql = RegExp(
-      r'(INSERT\s+(OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM|CREATE\s+TABLE(\s+IF\s+NOT\s+EXISTS)?)\s+app_settings\b',
+      r'(INSERT\s+(OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM|CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+' +
+          appSettingsTarget,
       caseSensitive: false,
     );
     if (directSql.hasMatch(content)) {
@@ -299,7 +304,8 @@ List<String> _auditAppSettingsSource(String relPath, String content) {
     }
   } else if (isSchema) {
     final nonDdl = RegExp(
-      r'(INSERT\s+(OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM)\s+app_settings\b',
+      r'(INSERT\s+(OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+' +
+          appSettingsTarget,
       caseSensitive: false,
     );
     if (nonDdl.hasMatch(content)) {
@@ -445,8 +451,9 @@ List<File> _collectDartLibFiles(Directory root) {
 }
 
 String _toRelativePath(Directory root, File file) {
-  final prefix = '${root.path}/';
-  return file.path.startsWith(prefix) ? file.path.substring(prefix.length) : file.path;
+  final prefix = '${root.path}/'.replaceAll(r'\', '/');
+  final path = file.path.replaceAll(r'\', '/');
+  return path.startsWith(prefix) ? path.substring(prefix.length) : path;
 }
 
 void main() {
@@ -563,6 +570,13 @@ void main() {
 
     // Self-tests proving the scanner rejects forbidden patterns.
     expect(
+      _toRelativePath(
+        Directory(r'C:\repo\serene-agenda'),
+        File(r'C:\repo\serene-agenda\packages/serene_agenda_core/lib\src\db\serene_agenda_repository.dart'),
+      ),
+      'packages/serene_agenda_core/lib/src/db/serene_agenda_repository.dart',
+    );
+    expect(
       _auditAppSettingsSource('sample.dart', "repo.setSetting(SereneAgendaSecretKeys.claudeApiKey, 'x');"),
       isNotEmpty,
     );
@@ -572,6 +586,22 @@ void main() {
     );
     expect(
       _auditAppSettingsSource('sample.dart', 'db.raw.execute("INSERT INTO app_settings VALUES (\'k\',\'v\');");'),
+      isNotEmpty,
+    );
+    expect(
+      _auditAppSettingsSource('sample.dart', "db.raw.execute('INSERT INTO [app_settings] (key, value) VALUES (?, ?);', ['k', 'v']);"),
+      isNotEmpty,
+    );
+    expect(
+      _auditAppSettingsSource('sample.dart', "db.raw.execute('INSERT INTO `app_settings` (key, value) VALUES (?, ?);', ['k', 'v']);"),
+      isNotEmpty,
+    );
+    expect(
+      _auditAppSettingsSource('sample.dart', "db.raw.execute('INSERT INTO \"app_settings\" (key, value) VALUES (?, ?);', ['k', 'v']);"),
+      isNotEmpty,
+    );
+    expect(
+      _auditAppSettingsSource('sample.dart', "db.raw.execute('REPLACE INTO main.[app_settings] (key, value) VALUES (?, ?);', ['k', 'v']);"),
       isNotEmpty,
     );
 
