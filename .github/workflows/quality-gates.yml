@@ -11,6 +11,9 @@ on:
   schedule:
     - cron: "0 17 * * *" # 毎晩（UTC 17:00 = 日本時間 翌2:00）に全体を検証する
 
+permissions:
+  contents: read
+
 jobs:
   stage1-spec:
     runs-on: ubuntu-latest

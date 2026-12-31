@@ -17,6 +17,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch: # 期限切れなどでリリースが止まったとき、手で再実行する（確認記録を main に入れた push でも再判定される）
 
+permissions:
+  contents: read
+
 jobs:
   release-please:
     # 手動実行は main からだけ（別ブランチのレジストリで判定して main にリリースを作るのを防ぐ）

@@ -131,6 +131,10 @@ final List<({RegExp pattern, String reason})> _deprecatedActionPinPatterns = [
     pattern: RegExp(r'\bgoogleapis/release-please-action@v[1-4](?:\.|\b)'),
     reason: 'Use googleapis/release-please-action@v5 (Node 24)',
   ),
+  (
+    pattern: RegExp(r'\bgithub/codeql-action/[a-z-]+@v[1-3](?:\.|\b)'),
+    reason: 'Use github/codeql-action/*@v4 (Node 24)',
+  ),
 ];
 
 List<String> _scanWorkflowActionPins(String relPath, String content) {
@@ -557,10 +561,20 @@ void main() {
             '  - uses: actions/upload-artifact@v4\n'
             '  - uses: actions/setup-python@v5\n'
             '  - uses: cue-lang/setup-cue@v1.0.1\n'
-            '  - uses: googleapis/release-please-action@v4\n',
+            '  - uses: googleapis/release-please-action@v4\n'
+            '  - uses: github/codeql-action/init@v3\n',
       ),
-      hasLength(5),
+      hasLength(6),
     );
+    final codeqlYml = File('${root.path}/.github/workflows/codeql.yml').readAsStringSync();
+    for (final required in [
+      'language: swift',
+      'flutter build macos --debug --config-only',
+      'github/codeql-action/init@v4',
+      'github/codeql-action/analyze@v4',
+    ]) {
+      expect(codeqlYml, contains(required), reason: 'Missing "$required" in .github/workflows/codeql.yml');
+    }
     final workflowDir = Directory('${root.path}/.github/workflows');
     final workflowFiles = workflowDir
         .listSync(followLinks: false)
