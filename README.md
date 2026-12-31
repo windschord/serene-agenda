@@ -33,7 +33,7 @@ serene-agenda/
 │   └── requirements/              # glossary.yaml + 生成物（requirements.yaml / generated/）
 ├── scripts/                       # reqctl.py / pr_checks.py
 ├── .github/
-│   ├── workflows/                 # build.yml / quality-gates.yml / pr-checks.yml
+│   ├── workflows/                 # build.yml / codeql.yml / quality-gates.yml / pr-checks.yml / release-please.yml
 │   ├── ISSUE_TEMPLATE/            # 要求提案・実機検証テンプレート
 │   └── PULL_REQUEST_TEMPLATE.md   # 作業時チェック付き PR テンプレート
 └── packages/
@@ -61,10 +61,21 @@ flutter pub get
 flutter analyze
 flutter test
 
-# macOS リリースビルド（macOS 上で実行）
+# macOS リリースビルド（Apple Silicon / arm64 のみ、macOS 上で実行）
+flutter config --enable-macos-arm64-only
 flutter build macos --release
 
-# Windows リリースビルド（Windows 上で実行）
+# Windows x64 リリースビルド（x64 ホスト上で実行）
+flutter build windows --release
+```
+
+Windows ARM64 リリースビルド（ARM64 ホスト上で PowerShell を使用して実行）:
+Flutter は実行中 Dart SDK の ABI で出力アーキテクチャを判定するため、x64 版 SDK がキャッシュ済みの場合は `bin\cache\engine-dart-sdk.stamp`・`flutter_tools.stamp`・`flutter_tools.snapshot` を削除してから実行します。
+
+```powershell
+$env:FLUTTER_HOST_ARCH = "arm64"
+flutter precache --windows
+dart --version   # windows_arm64 が表示されることを確認
 flutter build windows --release
 ```
 

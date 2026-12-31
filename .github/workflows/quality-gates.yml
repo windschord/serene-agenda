@@ -11,12 +11,15 @@ on:
   schedule:
     - cron: "0 17 * * *" # 毎晩（UTC 17:00 = 日本時間 翌2:00）に全体を検証する
 
+permissions:
+  contents: read
+
 jobs:
   stage1-spec:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: cue-lang/setup-cue@v1.0.1
+      - uses: actions/checkout@v7
+      - uses: cue-lang/setup-cue@v2.0.0
         with: { version: "v0.18.1" } # 固定する（出力形式の変更で段2が落ちるのを防ぐ）
       - run: cue vet -c ./spec/...
 
@@ -24,11 +27,11 @@ jobs:
     needs: stage1-spec
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install pyyaml
-      - uses: cue-lang/setup-cue@v1.0.1
+      - uses: cue-lang/setup-cue@v2.0.0
         with: { version: "v0.18.1" } # 固定する（出力形式の変更で段2が落ちるのを防ぐ）
       - name: 要求の正本が spec/ だけであること（旧YAMLの残りを検出。サブフォルダと .yml も対象）
         if: hashFiles('spec/*.cue') != ''
@@ -50,11 +53,11 @@ jobs:
     needs: stage1-spec
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install pyyaml
-      - uses: cue-lang/setup-cue@v1.0.1
+      - uses: cue-lang/setup-cue@v2.0.0
         with: { version: "v0.18.1" } # 固定する（出力形式の変更で段2が落ちるのを防ぐ）
       - run: cue export ./spec --out yaml > docs/requirements/requirements.yaml
       - run: python3 scripts/reqctl.py trace
@@ -63,7 +66,7 @@ jobs:
     needs: stage1-spec
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -86,8 +89,8 @@ jobs:
       pull-requests: read
       issues: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install pyyaml
       - env:
@@ -115,8 +118,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install pyyaml
       - run: python3 scripts/reqctl.py human-review --check --allow-unconfirmed

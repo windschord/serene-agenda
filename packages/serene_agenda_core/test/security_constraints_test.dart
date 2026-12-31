@@ -110,6 +110,49 @@ List<String> _scanPubspecContent(
   return violations;
 }
 
+final List<({RegExp pattern, String reason})> _deprecatedActionPinPatterns = [
+  (
+    pattern: RegExp(r'\bactions/checkout@v[1-4](?:\.|\b)'),
+    reason: 'Use actions/checkout@v7 (Node 24)',
+  ),
+  (
+    pattern: RegExp(r'\bactions/upload-artifact@v[1-4](?:\.|\b)'),
+    reason: 'Use actions/upload-artifact@v7 (Node 24)',
+  ),
+  (
+    pattern: RegExp(r'\bactions/setup-python@v[1-5](?:\.|\b)'),
+    reason: 'Use actions/setup-python@v7 (Node 24)',
+  ),
+  (
+    pattern: RegExp(r'\bcue-lang/setup-cue@v1(?:\.|\b)'),
+    reason: 'Use cue-lang/setup-cue@v2.0.0 (Node 24)',
+  ),
+  (
+    pattern: RegExp(r'\bgoogleapis/release-please-action@v[1-4](?:\.|\b)'),
+    reason: 'Use googleapis/release-please-action@v5 (Node 24)',
+  ),
+  (
+    pattern: RegExp(r'\bgithub/codeql-action/[a-z-]+@v[1-3](?:\.|\b)'),
+    reason: 'Use github/codeql-action/*@v4 (Node 24)',
+  ),
+];
+
+List<String> _scanWorkflowActionPins(String relPath, String content) {
+  final violations = <String>[];
+  final lines = content.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final trimmed = lines[i].trimLeft();
+    if (trimmed.startsWith('#')) continue;
+    final withoutComment = lines[i].split('#').first;
+    for (final entry in _deprecatedActionPinPatterns) {
+      if (entry.pattern.hasMatch(withoutComment)) {
+        violations.add('$relPath:${i + 1}: deprecated Node.js 20 action pin (${entry.reason})');
+      }
+    }
+  }
+  return violations;
+}
+
 class _ParsedDartString {
   final String content;
   final int endIndex; // index right after closing quote(s)
@@ -491,12 +534,74 @@ void main() {
       'package-lock.json',
       'node_modules',
       'build-macos',
+      'flutter config --enable-macos-arm64-only',
+      '--target-arch=arm64',
+      'lipo -archs',
+      'serene-agenda-macos-arm64',
       'flutter build macos --release',
+      'windows-latest',
+      'windows-11-arm',
+      '0x8664',
+      '0xAA64',
+      r'serene-agenda-windows-${{ matrix.arch }}',
+      'needs: [build-windows-arch]',
       'build-windows',
       'flutter build windows --release',
       'dart compile exe',
     ]) {
       expect(buildYml, contains(required), reason: 'Missing "$required" in .github/workflows/build.yml');
+    }
+
+    // Self-test workflow action pin scanner catches deprecated Node 20 pins.
+    expect(
+      _scanWorkflowActionPins(
+        'sample.yml',
+        'steps:\n'
+            '  - uses: actions/checkout@v4\n'
+            '  - uses: actions/upload-artifact@v4\n'
+            '  - uses: actions/setup-python@v5\n'
+            '  - uses: cue-lang/setup-cue@v1.0.1\n'
+            '  - uses: googleapis/release-please-action@v4\n'
+            '  - uses: github/codeql-action/init@v3\n',
+      ),
+      hasLength(6),
+    );
+    final codeqlYml = File('${root.path}/.github/workflows/codeql.yml').readAsStringSync();
+    for (final required in [
+      'language: swift',
+      'flutter build macos --debug --config-only',
+      'github/codeql-action/init@v4',
+      'github/codeql-action/analyze@v4',
+    ]) {
+      expect(codeqlYml, contains(required), reason: 'Missing "$required" in .github/workflows/codeql.yml');
+    }
+    final workflowDir = Directory('${root.path}/.github/workflows');
+    final workflowFiles = workflowDir
+        .listSync(followLinks: false)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.yml') || f.path.endsWith('.yaml'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    expect(workflowFiles, isNotEmpty);
+    final actionPinViolations = <String>[];
+    for (final wf in workflowFiles) {
+      actionPinViolations.addAll(
+        _scanWorkflowActionPins(_toRelativePath(root, wf), wf.readAsStringSync()),
+      );
+    }
+    expect(actionPinViolations, isEmpty, reason: actionPinViolations.join('\n'));
+
+    for (final xcconfigRel in [
+      'packages/serene_agenda_app/macos/Runner/Configs/Debug.xcconfig',
+      'packages/serene_agenda_app/macos/Runner/Configs/Release.xcconfig',
+    ]) {
+      final content = File('${root.path}/$xcconfigRel').readAsStringSync();
+      expect(content, contains('ARCHS = arm64'), reason: 'Missing ARCHS = arm64 in $xcconfigRel');
+      expect(
+        content,
+        contains('EXCLUDED_ARCHS = x86_64'),
+        reason: 'Missing EXCLUDED_ARCHS = x86_64 in $xcconfigRel',
+      );
     }
   });
 
