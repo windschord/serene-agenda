@@ -33,7 +33,7 @@ serene-agenda/
 │   └── requirements/              # glossary.yaml + 生成物（requirements.yaml / generated/）
 ├── scripts/                       # reqctl.py / pr_checks.py
 ├── .github/
-│   ├── workflows/                 # build.yml / quality-gates.yml / pr-checks.yml
+│   ├── workflows/                 # build.yml / quality-gates.yml / pr-checks.yml / release-please.yml
 │   ├── ISSUE_TEMPLATE/            # 要求提案・実機検証テンプレート
 │   └── PULL_REQUEST_TEMPLATE.md   # 作業時チェック付き PR テンプレート
 └── packages/
@@ -61,10 +61,11 @@ flutter pub get
 flutter analyze
 flutter test
 
-# macOS リリースビルド（macOS 上で実行）
+# macOS リリースビルド（Apple Silicon / arm64 のみ、macOS 上で実行）
+flutter config --enable-macos-arm64-only
 flutter build macos --release
 
-# Windows リリースビルド（Windows 上で実行）
+# Windows リリースビルド（x64 / arm64 の各ホスト上でネイティブ生成）
 flutter build windows --release
 ```
 

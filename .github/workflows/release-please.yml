@@ -38,7 +38,7 @@ jobs:
       # ラベルが残っているあいだは、以後の main への push でも毎回判定する（確認記録を直して main に入れると、
       # その push で判定し直され、通ればタグ・リリースが作られる）
       # 古い push の実行を再実行しても、その時点の main ではなく現在の main のレジストリで判定する
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - id: release
@@ -60,7 +60,7 @@ jobs:
             echo "gate=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.release.outputs.gate == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - if: steps.release.outputs.gate == 'true'
         run: pip install pyyaml && python3 scripts/reqctl.py human-review --check
@@ -76,7 +76,7 @@ jobs:
             python3 scripts/reqctl.py release-freeze --base "$RUNNER_TEMP/frozen-$sha/docs/requirements"
           done
       - id: rp
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@v5
         with:
           token: ${{ github.token }}
           config-file: release-please-config.json
@@ -94,8 +94,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install pyyaml
       - run: python3 scripts/reqctl.py human-review --check

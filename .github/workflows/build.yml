@@ -9,8 +9,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -37,51 +38,195 @@ jobs:
   build-macos:
     needs: test
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Build serene-agenda-mcp (macOS)
+      - name: Configure Flutter macOS arm64-only build
+        run: flutter config --enable-macos-arm64-only
+      - name: Build serene-agenda-mcp (macOS arm64)
         working-directory: packages/serene_agenda_core
         run: |
           dart pub get
           mkdir -p build
-          dart compile exe bin/serene_agenda_mcp_server.dart -o build/serene-agenda-mcp-macos
-      - name: Build Flutter macOS release
+          dart compile exe --target-os=macos --target-arch=arm64 bin/serene_agenda_mcp_server.dart -o build/serene-agenda-mcp-macos-arm64
+      - name: Build Flutter macOS release (arm64)
         working-directory: packages/serene_agenda_app
         run: |
           flutter pub get
           flutter build macos --release
-      - uses: actions/upload-artifact@v4
+      - name: Verify arm64-only Mach-O binaries and stage artifact
+        run: |
+          set -euo pipefail
+          APP_PATH="packages/serene_agenda_app/build/macos/Build/Products/Release/serene_agenda_app.app"
+          MCP_PATH="packages/serene_agenda_core/build/serene-agenda-mcp-macos-arm64"
+          BINARIES=(
+            "$APP_PATH/Contents/MacOS/serene_agenda_app"
+            "$APP_PATH/Contents/Frameworks/App.framework/App"
+            "$APP_PATH/Contents/Frameworks/FlutterMacOS.framework/FlutterMacOS"
+            "$MCP_PATH"
+          )
+          for bin in "${BINARIES[@]}"; do
+            if [ ! -e "$bin" ]; then
+              echo "Expected binary not found: $bin"
+              exit 1
+            fi
+            archs=$(lipo -archs "$bin")
+            echo "$bin: $archs"
+            if [ "$archs" != "arm64" ]; then
+              echo "Expected arm64-only binary for $bin, got: $archs"
+              exit 1
+            fi
+          done
+          STAGE_DIR="dist/macos-arm64"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$STAGE_DIR/serene_agenda_app-macos-arm64.zip"
+          cp "$MCP_PATH" "$STAGE_DIR/serene-agenda-mcp-macos-arm64"
+          chmod +x "$STAGE_DIR/serene-agenda-mcp-macos-arm64"
+          VERIFY_DIR=$(mktemp -d)
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          ditto -x -k "$STAGE_DIR/serene_agenda_app-macos-arm64.zip" "$VERIFY_DIR"
+          codesign --verify --deep --strict "$VERIFY_DIR/serene_agenda_app.app"
+      - uses: actions/upload-artifact@v7
         with:
-          name: serene-agenda-macos
+          name: serene-agenda-macos-arm64
+          if-no-files-found: error
           path: |
-            packages/serene_agenda_app/build/macos/Build/Products/Release/serene_agenda_app.app
-            packages/serene_agenda_core/build/serene-agenda-mcp-macos
+            dist/macos-arm64/serene_agenda_app-macos-arm64.zip
+            dist/macos-arm64/serene-agenda-mcp-macos-arm64
 
-  build-windows:
+  build-windows-arch:
+    name: build-windows-${{ matrix.arch }}
     needs: test
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            pe_machine: "0x8664"
+          - arch: arm64
+            runner: windows-11-arm
+            pe_machine: "0xAA64"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Build serene-agenda-mcp (Windows)
+          architecture: x64
+      - name: Bootstrap native Windows ARM64 Dart SDK & Flutter engine
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $flutterRoot = if ($env:FLUTTER_ROOT -and (Test-Path -LiteralPath $env:FLUTTER_ROOT)) {
+            $env:FLUTTER_ROOT
+          } else {
+            (Get-Item (Get-Command flutter.bat).Source).Directory.Parent.FullName
+          }
+          Write-Host "Bootstrapping ARM64 Dart SDK in $flutterRoot"
+          Remove-Item -Force "$flutterRoot\bin\cache\engine-dart-sdk.stamp" -ErrorAction SilentlyContinue
+          Remove-Item -Force "$flutterRoot\bin\cache\flutter_tools.stamp" -ErrorAction SilentlyContinue
+          Remove-Item -Force "$flutterRoot\bin\cache\flutter_tools.snapshot" -ErrorAction SilentlyContinue
+          $env:FLUTTER_HOST_ARCH = "arm64"
+          "FLUTTER_HOST_ARCH=arm64" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & "$flutterRoot\bin\flutter.bat" precache --windows
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter precache --windows failed with exit code $LASTEXITCODE"
+          }
+          $dartVer = (& "$flutterRoot\bin\dart.bat" --version 2>&1 | Out-String).Trim()
+          Write-Host "Dart version: $dartVer"
+          if ($dartVer -notmatch "windows_arm64") {
+            throw "Expected windows_arm64 Dart SDK, got: $dartVer"
+          }
+          $armEngineDir = "$flutterRoot\bin\cache\artifacts\engine\windows-arm64-release"
+          if (-not (Test-Path -LiteralPath $armEngineDir)) {
+            throw "Missing ARM64 Flutter engine directory: $armEngineDir"
+          }
+      - name: Build serene-agenda-mcp (Windows ${{ matrix.arch }})
         working-directory: packages/serene_agenda_core
+        shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           dart pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path build | Out-Null
-          dart compile exe bin/serene_agenda_mcp_server.dart -o build/serene-agenda-mcp-windows.exe
-      - name: Build Flutter Windows release
+          dart compile exe bin/serene_agenda_mcp_server.dart -o "build/serene-agenda-mcp-windows-${{ matrix.arch }}.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Flutter Windows release (${{ matrix.arch }})
         working-directory: packages/serene_agenda_app
+        shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter build windows --release
-      - uses: actions/upload-artifact@v4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify PE machine architecture (${{ matrix.arch }}) and stage artifact
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $expectedHex = "${{ matrix.pe_machine }}"
+          $expected = [Convert]::ToUInt16($expectedHex, 16)
+          $releaseDir = "packages\serene_agenda_app\build\windows\${{ matrix.arch }}\runner\Release"
+          $mcpExe = "packages\serene_agenda_core\build\serene-agenda-mcp-windows-${{ matrix.arch }}.exe"
+          $binaries = @(
+            "$releaseDir\serene_agenda_app.exe",
+            "$releaseDir\flutter_windows.dll",
+            "$releaseDir\sqlite3.dll",
+            $mcpExe
+          )
+          foreach ($bin in $binaries) {
+            if (-not (Test-Path -LiteralPath $bin)) {
+              throw "Expected binary not found: $bin"
+            }
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $bin))
+            if ($bytes.Length -lt 0x40) {
+              throw "File too small to be a valid PE binary: $bin"
+            }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+            if ($peOffset -lt 0 -or ($peOffset + 6) -gt $bytes.Length) {
+              throw "Invalid PE header offset in $bin"
+            }
+            if ($bytes[$peOffset] -ne 0x50 -or $bytes[$peOffset + 1] -ne 0x45 -or $bytes[$peOffset + 2] -ne 0x00 -or $bytes[$peOffset + 3] -ne 0x00) {
+              throw "Invalid PE signature in $bin"
+            }
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            $machineHex = "0x{0:X4}" -f $machine
+            Write-Host "${bin}: PE Machine = $machineHex"
+            if ($machine -ne $expected) {
+              throw "Expected PE Machine $expectedHex for $bin, got $machineHex"
+            }
+          }
+          $stageDir = "dist\windows-${{ matrix.arch }}"
+          if (Test-Path -LiteralPath $stageDir) {
+            Remove-Item -Recurse -Force $stageDir
+          }
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item -Path "$releaseDir\*" -Destination $stageDir -Recurse -Force
+          Copy-Item -Path $mcpExe -Destination $stageDir -Force
+      - uses: actions/upload-artifact@v7
         with:
-          name: serene-agenda-windows
-          path: |
-            packages/serene_agenda_app/build/windows/x64/runner/Release
-            packages/serene_agenda_core/build/serene-agenda-mcp-windows.exe
+          name: serene-agenda-windows-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist/windows-${{ matrix.arch }}/
+
+  build-windows:
+    needs: [build-windows-arch]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all Windows architecture builds succeeded
+        run: |
+          RESULT="${{ needs.build-windows-arch.result }}"
+          echo "build-windows-arch result: $RESULT"
+          if [ "$RESULT" != "success" ]; then
+            echo "Windows multi-architecture build did not succeed (result=$RESULT)."
+            exit 1
+          fi
