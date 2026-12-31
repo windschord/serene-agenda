@@ -67,11 +67,12 @@ flutter build macos --release
 
 # Windows x64 リリースビルド（x64 ホスト上で実行）
 flutter build windows --release
+```
 
-# Windows ARM64 リリースビルド（ARM64 ホスト上で実行）
-# Flutter は実行中 Dart SDK の ABI で出力アーキテクチャを判定するため、
-# x64 版 SDK がキャッシュ済みの場合は bin\cache\engine-dart-sdk.stamp・
-# flutter_tools.stamp・flutter_tools.snapshot を削除してから実行する
+Windows ARM64 リリースビルド（ARM64 ホスト上で PowerShell を使用して実行）:
+Flutter は実行中 Dart SDK の ABI で出力アーキテクチャを判定するため、x64 版 SDK がキャッシュ済みの場合は `bin\cache\engine-dart-sdk.stamp`・`flutter_tools.stamp`・`flutter_tools.snapshot` を削除してから実行します。
+
+```powershell
 $env:FLUTTER_HOST_ARCH = "arm64"
 flutter precache --windows
 dart --version   # windows_arm64 が表示されることを確認
