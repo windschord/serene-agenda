@@ -41,6 +41,8 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
   final _baseUrlCtrl = TextEditingController();
   final _exportCtrl = TextEditingController();
   String _mcpToken = '';
+  String? _aiTabFeedback;
+  bool _aiTabFeedbackIsError = false;
 
   @override
   void initState() {
@@ -482,6 +484,7 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
     }
   }
 
+  // REQ-0033: オフラインローカル解析の動作確認ボタンとダイアログ内インライン結果表示
   Widget _buildAiTab() {
     final c = widget.controller;
     final current = c.aiProviderType;
@@ -503,10 +506,61 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
             if (v == null) return;
             c.repo.setSetting('ai_provider', v.name);
             await _loadProviderSecrets(v);
-            c.showStatus('AIプロバイダーを ${v.labelJa} に変更しました');
+            final msg = 'AIプロバイダーを ${v.labelJa} に変更しました';
+            c.showStatus(msg);
+            if (mounted) {
+              setState(() {
+                _aiTabFeedback = msg;
+                _aiTabFeedbackIsError = false;
+              });
+            }
           },
         ),
         const SizedBox(height: 14),
+        if (current == AiProviderType.offlineHeuristic) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: SereneAgendaColors.inboxBlue.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: SereneAgendaColors.inboxBlue.withValues(alpha: 0.25),
+              ),
+            ),
+            child: const Text(
+              'APIキー不要・外部通信ゼロで端末内の日時解析とGTDルールを用いて提案を生成します。',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  final msg = await c.runLocalHeuristicDiagnostic();
+                  if (mounted) {
+                    setState(() {
+                      _aiTabFeedback = msg;
+                      _aiTabFeedbackIsError = false;
+                    });
+                  }
+                } catch (e) {
+                  final msg = 'ローカル解析の確認に失敗しました: $e';
+                  c.showStatus(msg);
+                  if (mounted) {
+                    setState(() {
+                      _aiTabFeedback = msg;
+                      _aiTabFeedbackIsError = true;
+                    });
+                  }
+                }
+              },
+              icon: const Icon(Icons.play_arrow_outlined, size: 18),
+              label: const Text('ローカル解析の動作確認'),
+            ),
+          ),
+        ],
         if (current != AiProviderType.offlineHeuristic && current != AiProviderType.ollama)
           TextField(
             controller: _apiKeyCtrl,
@@ -566,20 +620,74 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
                     case AiProviderType.offlineHeuristic:
                       break;
                   }
-                  c.showStatus('AI設定を保存しました');
+                  const msg = 'AI設定を保存しました';
+                  c.showStatus(msg);
+                  if (mounted) {
+                    setState(() {
+                      _aiTabFeedback = msg;
+                      _aiTabFeedbackIsError = false;
+                    });
+                  }
                 },
                 child: const Text('保存'),
               ),
               const SizedBox(width: 10),
               OutlinedButton(
                 onPressed: () async {
-                  final provider = await c.buildActiveLlmProvider();
-                  final ok = await provider.testConnection();
-                  c.showStatus(ok ? '接続テストに成功しました' : '接続テストに失敗しました');
+                  try {
+                    final provider = await c.buildActiveLlmProvider();
+                    final ok = await provider.testConnection();
+                    final msg = ok ? '接続テストに成功しました' : '接続テストに失敗しました';
+                    c.showStatus(msg);
+                    if (mounted) {
+                      setState(() {
+                        _aiTabFeedback = msg;
+                        _aiTabFeedbackIsError = !ok;
+                      });
+                    }
+                  } catch (e) {
+                    final msg = '接続テストに失敗しました: $e';
+                    c.showStatus(msg);
+                    if (mounted) {
+                      setState(() {
+                        _aiTabFeedback = msg;
+                        _aiTabFeedbackIsError = true;
+                      });
+                    }
+                  }
                 },
                 child: const Text('接続テスト'),
               ),
             ],
+          ),
+        ],
+        if (_aiTabFeedback != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: (_aiTabFeedbackIsError
+                      ? SereneAgendaColors.deadlineRed
+                      : SereneAgendaColors.logbookGreen)
+                  .withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (_aiTabFeedbackIsError
+                        ? SereneAgendaColors.deadlineRed
+                        : SereneAgendaColors.logbookGreen)
+                    .withValues(alpha: 0.3),
+              ),
+            ),
+            child: Text(
+              _aiTabFeedback!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _aiTabFeedbackIsError
+                    ? SereneAgendaColors.deadlineRed
+                    : SereneAgendaColors.logbookGreen,
+              ),
+            ),
           ),
         ],
       ],

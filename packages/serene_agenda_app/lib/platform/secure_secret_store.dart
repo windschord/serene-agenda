@@ -21,19 +21,24 @@ abstract interface class SecureSecretStore {
   Future<void> delete(String key);
 }
 
-// REQ-0024: 秘密情報のOSセキュアストレージ分離
+// REQ-0024, REQ-0033: 秘密情報のOSセキュアストレージ分離とad-hoc署名macOS Keychain互換
 /// OS-backed encrypted secret storage:
-/// - macOS: Keychain Services
+/// - macOS: Keychain Services (file-based keychain for ad-hoc signed builds)
 /// - Windows: Credential Manager / DPAPI
 /// - Linux: libsecret / Secret Service
 class OsSecureSecretStore implements SecureSecretStore {
+  static const MacOsOptions defaultMacOsOptions = MacOsOptions(
+    accountName: 'dev.windschord.serene_agenda.secrets',
+    useDataProtectionKeyChain: false,
+  );
+
   final FlutterSecureStorage _storage;
 
   const OsSecureSecretStore([
-    this._storage = const FlutterSecureStorage(
-      mOptions: MacOsOptions(accountName: 'dev.windschord.serene_agenda.secrets'),
-    ),
+    this._storage = const FlutterSecureStorage(mOptions: defaultMacOsOptions),
   ]);
+
+  MacOsOptions get macOsOptions => _storage.mOptions;
 
   @override
   Future<String?> read(String key) => _storage.read(key: key);

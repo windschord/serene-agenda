@@ -67,6 +67,13 @@ void main() {
     }
   });
 
+  // REQ-0033
+  test('REQ-0033 OsSecureSecretStore disables macOS data protection keychain for ad-hoc signing compatibility', () {
+    const store = OsSecureSecretStore();
+    expect(store.macOsOptions.toMap()['useDataProtectionKeyChain'], 'false');
+    expect(store.macOsOptions.toMap()['accountName'], 'dev.windschord.serene_agenda.secrets');
+  });
+
   // REQ-0024
   test('REQ-0024 SereneAgendaController stores CalDAV passwords, MCP tokens, and LLM API keys only in SecureSecretStore', () async {
     final db = SereneAgendaDatabase.inMemory();

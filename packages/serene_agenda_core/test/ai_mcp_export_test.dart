@@ -193,4 +193,22 @@ void main() {
     expect(repo2.getTask(t.id)?.checklistItems.map((c) => c.title), ['Check A']);
     db2.close();
   });
+
+  // REQ-0033
+  test('REQ-0033 clarifyBrainDump, breakdownProject, and runLocalSelfCheck handle empty or short input safely', () async {
+    expect(AiGtdService.extractBrainDumpSegments(''), isEmpty);
+    expect(AiGtdService.extractBrainDumpSegments('   '), isEmpty);
+    expect(AiGtdService.extractBrainDumpSegments('- a\n・1'), isEmpty);
+    expect(AiGtdService.extractBrainDumpSegments('- 牛乳を買う\n明日 9時 連絡'), hasLength(2));
+
+    final service = AiGtdService(repo: repo);
+    expect(await service.clarifyBrainDump('   ', today: today), isEmpty);
+    expect(await service.clarifyBrainDump('あ', today: today), isEmpty);
+    expect(await service.breakdownProject(goalTitle: '   ', today: today), isEmpty);
+
+    final sampleCount = await service.runLocalSelfCheck(today: today);
+    expect(sampleCount, greaterThanOrEqualTo(2));
+    expect(repo.listAllTasks(), isEmpty);
+  });
 }
+
