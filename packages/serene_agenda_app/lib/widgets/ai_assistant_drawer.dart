@@ -24,8 +24,6 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
   final _goalCtrl = TextEditingController();
   final _goalNotesCtrl = TextEditingController();
   String? _prefilledProjectId;
-  String? _lastPrefilledTitle;
-  String? _lastPrefilledNotes;
 
   @override
   void initState() {
@@ -39,7 +37,7 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
     _syncActiveProjectPrefill(widget.controller);
   }
 
-  // REQ-0033: 閲覧中プロジェクト名を分解タブの入力欄へ初期補完する（手動編集・消去は尊重）
+  // REQ-0033: プロジェクト切替時はタイトル・メモをまとめて更新し、別PJ内容の混在を防ぐ（同一PJ内の手動編集は尊重）
   void _syncActiveProjectPrefill(SereneAgendaController c) {
     final active = c.activeProject;
     if (active == null) {
@@ -47,17 +45,8 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
       return;
     }
     if (_prefilledProjectId == active.id) return;
-    final goalCanPrefill = _goalCtrl.text.trim().isEmpty || _goalCtrl.text == _lastPrefilledTitle;
-    final notesCanPrefill =
-        _goalNotesCtrl.text.trim().isEmpty || _goalNotesCtrl.text == _lastPrefilledNotes;
-    if (goalCanPrefill) {
-      _goalCtrl.text = active.title;
-      _lastPrefilledTitle = active.title;
-    }
-    if (notesCanPrefill) {
-      _goalNotesCtrl.text = active.notes;
-      _lastPrefilledNotes = active.notes;
-    }
+    _goalCtrl.text = active.title;
+    _goalNotesCtrl.text = active.notes;
     _prefilledProjectId = active.id;
   }
 

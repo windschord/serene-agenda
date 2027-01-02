@@ -85,7 +85,7 @@ class _QuickEntryDialogState extends State<QuickEntryDialog> {
     Navigator.of(context).pop();
   }
 
-  // REQ-0033: 未入力・短文のブレインダンプ時にダイアログ内へ案内を表示する
+  // REQ-0033: 未入力・短文のブレインダンプ時に利用プロバイダーに応じて案内を表示する
   Future<void> _sendDumpToAi() async {
     final raw = _dumpCtrl.text.trim();
     if (raw.isEmpty) {
@@ -94,12 +94,24 @@ class _QuickEntryDialogState extends State<QuickEntryDialog> {
       });
       return;
     }
-    if (AiGtdService.extractBrainDumpSegments(raw).isEmpty) {
+    bool isOffline;
+    try {
+      final provider = await widget.controller.buildActiveLlmProvider();
+      isOffline = provider.type == AiProviderType.offlineHeuristic;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _dumpValidationMessage = 'AIプロバイダーの読み込みに失敗しました: $e';
+      });
+      return;
+    }
+    if (raw.length < 2 || (isOffline && AiGtdService.extractBrainDumpSegments(raw).isEmpty)) {
       setState(() {
         _dumpValidationMessage = '2文字以上のタスク候補を1行以上入力してください。';
       });
       return;
     }
+    if (!mounted) return;
     Navigator.of(context).pop();
     widget.controller.openAiDrawer(tabIndex: 0);
     await widget.controller.runAiBrainDump(raw);

@@ -988,23 +988,22 @@ class SereneAgendaController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    final provider = await buildActiveLlmProvider();
-    final isOffline = provider.type == AiProviderType.offlineHeuristic;
-    if (trimmed.length < 2 || (isOffline && AiGtdService.extractBrainDumpSegments(trimmed).isEmpty)) {
-      _recordAiFeedback(
-        tabIndex: 0,
-        severity: AiFeedbackSeverity.warning,
-        message: '2文字以上のタスク候補を1行以上入力してから実行してください。',
-        proposalCount: 0,
-      );
-      notifyListeners();
-      return false;
-    }
-
     aiLoading = true;
     aiError = null;
     notifyListeners();
     try {
+      final provider = await buildActiveLlmProvider();
+      final isOffline = provider.type == AiProviderType.offlineHeuristic;
+      if (trimmed.length < 2 ||
+          (isOffline && AiGtdService.extractBrainDumpSegments(trimmed).isEmpty)) {
+        _recordAiFeedback(
+          tabIndex: 0,
+          severity: AiFeedbackSeverity.warning,
+          message: '2文字以上のタスク候補を1行以上入力してから実行してください。',
+          proposalCount: 0,
+        );
+        return false;
+      }
       final service = AiGtdService(repo: repo, provider: provider);
       final proposals = await service.clarifyBrainDump(trimmed, today: _today);
       if (proposals.isEmpty) {

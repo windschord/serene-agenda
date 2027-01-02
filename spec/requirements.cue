@@ -966,6 +966,12 @@ requirements: [
 				kind: "test"
 				ref:  "packages/serene_agenda_app/test/ai_feedback_widget_test.dart::REQ-0033 QuickEntryDialog and SettingsDialog provide inline feedback for local heuristic analysis"
 			},
+			{
+				kind:       "acceptance"
+				ref:        "macOS ad-hoc署名ビルド実機でのローカル解析実行・Keychain非停止・画面内フィードバック確認"
+				observable: "AIアシスタントおよび設定画面のローカル解析を実行した際、Keychain例外（-34018等）で停止せず、未入力・0件時は理由が画面内に表示され、実行完了ごとに提案件数・実行番号・時刻が更新表示される"
+				method:     "device"
+			},
 		]
 	},
 	{

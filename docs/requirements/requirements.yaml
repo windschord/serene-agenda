@@ -814,6 +814,10 @@ requirements:
         ref: packages/serene_agenda_app/test/ai_feedback_widget_test.dart::REQ-0033 AiAssistantDrawer prefills active project in breakdown tab and updates completion feedback on every run
       - kind: test
         ref: packages/serene_agenda_app/test/ai_feedback_widget_test.dart::REQ-0033 QuickEntryDialog and SettingsDialog provide inline feedback for local heuristic analysis
+      - kind: acceptance
+        ref: macOS ad-hoc署名ビルド実機でのローカル解析実行・Keychain非停止・画面内フィードバック確認
+        observable: AIアシスタントおよび設定画面のローカル解析を実行した際、Keychain例外（-34018等）で停止せず、未入力・0件時は理由が画面内に表示され、実行完了ごとに提案件数・実行番号・時刻が更新表示される
+        method: device
   - id: REQ-0034
     title: 日本語・英語の多言語UIと拡張可能なローカライズ基盤
     statement: アプリ画面および通知・日付表記を描画する時、システムはOSロケール自動追従（システム連動）と設定画面での明示的な言語切替（日本語`ja`および英語`en`）に対応し、UI文言をロケール別リソースへ分離して新規言語リソースの追加のみで他言語を拡張できる構造にしなければならない
