@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-// REQ-0036: Serene Agenda独自モチーフのアプリアイコン適用（TDD placeholder）
+// REQ-0036: Serene Agenda独自モチーフのアプリアイコン適用
+/// Displays the custom Serene Agenda brand icon asset.
 class SereneBrandIcon extends StatelessWidget {
   final double size;
   final String semanticLabel;
@@ -13,6 +14,13 @@ class SereneBrandIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(width: size, height: size);
+    return Image.asset(
+      'assets/branding/serene_agenda_icon.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: semanticLabel,
+    );
   }
 }

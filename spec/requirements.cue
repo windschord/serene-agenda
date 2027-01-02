@@ -1012,7 +1012,7 @@ requirements: [
 		title:      "Serene Agenda独自モチーフのアプリアイコン適用"
 		statement:  "macOSバンドル・Windows実行ファイルおよびアプリ内ブランド表示を構成する時、システムはFlutter既定アイコンを使用せず、静穏さ（Serene）と予定・行動の整然とした進行（Agenda）を象徴する独自デザインのアプリアイコン一式（macOS `AppIcon.appiconset` 全解像度PNGおよびWindowsマルチ解像度 `app_icon.ico`）を適用しなければならない"
 		type:       "quality"
-		status:     "draft"
+		status:     "active"
 		priority:   "should"
 		stories:    ["US-009"]
 		depends_on: ["REQ-0022"]
@@ -1022,5 +1022,26 @@ requirements: [
 			decided_at: "2026-12-31"
 		}
 		tags: ["ui", "branding", "macos", "windows"]
+		verification: [
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/app_icon_assets_test.dart::REQ-0036 macOS AppIcon.appiconset PNGs match Contents.json dimensions and replace Flutter default hashes"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/app_icon_assets_test.dart::REQ-0036 Windows app_icon.ico contains valid multi-resolution 16..256 entries and replaces Flutter default hash"
+			},
+			{
+				kind:       "acceptance"
+				ref:        "packages/serene_agenda_app/test/app_icon_assets_test.dart::REQ-0036 SereneBrandIcon renders custom branding asset in SereneAgendaSidebar header"
+				observable: "サイドバー左上および設定ダイアログ見出しにSerene Agenda独自モチーフ（静穏な水平線と整然としたアジェンダ層）のブランドアイコンが描画され、macOS全7解像度PNGおよびWindowsマルチ解像度ICOがFlutter既定アイコンから置き換わっている"
+			},
+			{
+				kind:       "acceptance"
+				ref:        "macOS Dock・FinderおよびWindowsタスクバー・タイトルバーでの独自アプリアイコン表示確認"
+				observable: "macOS実機のDock・FinderおよびWindows実機のタスクバー・タイトルバーにおいて、Flutter既定ロゴではなくSerene Agenda独自モチーフのアプリアイコンが表示される"
+				method:     "device"
+			},
+		]
 	},
 ]

@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../state/serene_agenda_controller.dart';
 import '../theme/serene_agenda_theme.dart';
 import 'progress_pie.dart';
+import 'serene_brand_icon.dart';
 
-// REQ-0001: GTD階層構造と階層タグ継承
+// REQ-0001, REQ-0036: GTD階層構造と階層タグ継承・独自ブランドアイコン表示
 /// Sidebar showing Smart Lists, Areas, and Projects with ProgressPie.
 class SereneAgendaSidebar extends StatelessWidget {
   final SereneAgendaController controller;
@@ -41,6 +42,8 @@ class SereneAgendaSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             child: Row(
               children: [
+                const SereneBrandIcon(size: 24),
+                const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
                     'Serene Agenda',

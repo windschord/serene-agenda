@@ -43,7 +43,7 @@
 | US-009 | REQ-0031 | プロジェクトを作成・編集または表示する時、システムは各プロジェクトに色（HEXカラー）とアイコン識別子を設定・保存でき、サイドバー・プロジェクト詳細・エリア詳細・Todayグループ見出し・タスク行のプロジェクト表示へ反映し、JSONバックアップ往復および定期プロジェクト複製で引き継がなければならない | **未定義** |
 | US-009 | REQ-0034 | アプリ画面および通知・日付表記を描画する時、システムはOSロケール自動追従（システム連動）と設定画面での明示的な言語切替（日本語`ja`および英語`en`）に対応し、UI文言をロケール別リソースへ分離して新規言語リソースの追加のみで他言語を拡張できる構造にしなければならない | **未定義** |
 | US-009 | REQ-0035 | 他アプリが前面にある状態で登録済みグローバルホットキーが押下された時、システムはmacOS（Swiftネイティブブリッジ）およびWindows（Win32 C++ネイティブブリッジ）でキー入力を捕捉してアプリを前面化し、クイック追加またはクイック検索を起動でき、設定画面からグローバルホットキーの有効・無効およびキー割り当てを変更できなければならない | **未定義** |
-| US-009 | REQ-0036 | macOSバンドル・Windows実行ファイルおよびアプリ内ブランド表示を構成する時、システムはFlutter既定アイコンを使用せず、静穏さ（Serene）と予定・行動の整然とした進行（Agenda）を象徴する独自デザインのアプリアイコン一式（macOS `AppIcon.appiconset` 全解像度PNGおよびWindowsマルチ解像度 `app_icon.ico`）を適用しなければならない | **未定義** |
+| US-009 | REQ-0036 | macOSバンドル・Windows実行ファイルおよびアプリ内ブランド表示を構成する時、システムはFlutter既定アイコンを使用せず、静穏さ（Serene）と予定・行動の整然とした進行（Agenda）を象徴する独自デザインのアプリアイコン一式（macOS `AppIcon.appiconset` 全解像度PNGおよびWindowsマルチ解像度 `app_icon.ico`）を適用しなければならない | test:packages/serene_agenda_app/test/app_icon_assets_test.dart::REQ-0036 macOS AppIcon.appiconset PNGs match Contents.json dimensions and replace Flutter default hashes, test:packages/serene_agenda_app/test/app_icon_assets_test.dart::REQ-0036 Windows app_icon.ico contains valid multi-resolution 16..256 entries and replaces Flutter default hash, acceptance:packages/serene_agenda_app/test/app_icon_assets_test.dart::REQ-0036 SereneBrandIcon renders custom branding asset in SereneAgendaSidebar header, acceptance:macOS Dock・FinderおよびWindowsタスクバー・タイトルバーでの独自アプリアイコン表示確認 |
 
 ## ストーリー未紐付けの有効要求
 
@@ -51,4 +51,4 @@
 
 ## カバレッジ
 
-- 検証手段が定義された有効要求: 28/28（100%）
+- 検証手段が定義された有効要求: 29/29（100%）
