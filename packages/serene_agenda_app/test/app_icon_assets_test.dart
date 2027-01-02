@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:serene_agenda_app/platform/secure_secret_store.dart';
 import 'package:serene_agenda_app/state/serene_agenda_controller.dart';
 import 'package:serene_agenda_app/widgets/serene_brand_icon.dart';
+import 'package:serene_agenda_app/widgets/settings_dialog.dart';
 import 'package:serene_agenda_app/widgets/sidebar.dart';
 import 'package:serene_agenda_core/serene_agenda_core.dart';
 
@@ -24,8 +26,12 @@ const _flutterDefaultIconSha256 = <String>{
   'c098d3fc85cacff98b8e69811b48e9f0d852fcee278132d794411d978869cbf8', // app_icon.ico
 };
 
-void _expectValidRgbaPng(Uint8List bytes, int expectedSize, {required String label}) {
-  expect(bytes.length, greaterThan(26), reason: '$label is too small');
+Future<void> _expectValidRgbaPng(
+  Uint8List bytes,
+  int expectedSize, {
+  required String label,
+}) async {
+  expect(bytes.length, greaterThan(45), reason: '$label is too small');
   expect(bytes.sublist(0, 8), _pngSignature, reason: '$label invalid PNG signature');
   final bd = ByteData.sublistView(bytes);
   final ihdrLength = bd.getUint32(8, Endian.big);
@@ -39,11 +45,27 @@ void _expectValidRgbaPng(Uint8List bytes, int expectedSize, {required String lab
   expect(height, expectedSize, reason: '$label height mismatch');
   expect(bitDepth, 8, reason: '$label bitDepth must be 8');
   expect(colorType, 6, reason: '$label colorType must be RGBA (6)');
+
+  // Fully decode PNG pixels so truncated or corrupt image payloads fail.
+  final codec = await ui.instantiateImageCodec(bytes);
+  try {
+    final frame = await codec.getNextFrame();
+    try {
+      expect(frame.image.width, expectedSize, reason: '$label decoded width mismatch');
+      expect(frame.image.height, expectedSize, reason: '$label decoded height mismatch');
+    } finally {
+      frame.image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   // REQ-0036
-  test('REQ-0036 macOS AppIcon.appiconset PNGs match Contents.json dimensions and replace Flutter default hashes', () {
+  test('REQ-0036 macOS AppIcon.appiconset PNGs match Contents.json dimensions and replace Flutter default hashes', () async {
     const iconDir = 'macos/Runner/Assets.xcassets/AppIcon.appiconset';
     final contentsFile = File('$iconDir/Contents.json');
     expect(contentsFile.existsSync(), isTrue);
@@ -69,7 +91,7 @@ void main() {
       final file = File('$iconDir/${entry.key}');
       expect(file.existsSync(), isTrue, reason: 'Missing ${entry.key}');
       final bytes = file.readAsBytesSync();
-      _expectValidRgbaPng(bytes, entry.value, label: entry.key);
+      await _expectValidRgbaPng(bytes, entry.value, label: entry.key);
       final digest = sha256.convert(bytes).toString();
       expect(
         _flutterDefaultIconSha256.contains(digest),
@@ -81,12 +103,12 @@ void main() {
     final brandingFile = File('assets/branding/serene_agenda_icon.png');
     expect(brandingFile.existsSync(), isTrue, reason: 'Missing branding master PNG');
     final brandingBytes = brandingFile.readAsBytesSync();
-    _expectValidRgbaPng(brandingBytes, 256, label: 'serene_agenda_icon.png');
+    await _expectValidRgbaPng(brandingBytes, 256, label: 'serene_agenda_icon.png');
     expect(_flutterDefaultIconSha256.contains(sha256.convert(brandingBytes).toString()), isFalse);
   });
 
   // REQ-0036
-  test('REQ-0036 Windows app_icon.ico contains valid multi-resolution 16..256 entries and replaces Flutter default hash', () {
+  test('REQ-0036 Windows app_icon.ico contains valid multi-resolution 16..256 entries and replaces Flutter default hash', () async {
     final icoFile = File('windows/runner/resources/app_icon.ico');
     expect(icoFile.existsSync(), isTrue);
     final bytes = icoFile.readAsBytesSync();
@@ -122,7 +144,7 @@ void main() {
 
       final payload = bytes.sublist(offset, offset + size);
       if (dimW == 256) {
-        _expectValidRgbaPng(payload, 256, label: 'ICO 256x256 PNG frame');
+        await _expectValidRgbaPng(payload, 256, label: 'ICO 256x256 PNG frame');
       } else {
         final pbd = ByteData.sublistView(payload);
         expect(pbd.getUint32(0, Endian.little), 40, reason: 'DIB biSize must be 40');
@@ -142,6 +164,13 @@ void main() {
 
   // REQ-0036
   testWidgets('REQ-0036 SereneBrandIcon renders custom branding asset in SereneAgendaSidebar header', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     final db = SereneAgendaDatabase.inMemory();
     final controller = SereneAgendaController(
       database: db,
@@ -166,14 +195,36 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final brandFinder = find.byType(SereneBrandIcon);
-    expect(brandFinder, findsOneWidget);
-    final imageFinder = find.descendant(of: brandFinder, matching: find.byType(Image));
-    expect(imageFinder, findsOneWidget);
-    final imageWidget = tester.widget<Image>(imageFinder);
-    expect(imageWidget.image, isA<AssetImage>());
+    final sidebarBrand = find.descendant(
+      of: find.byType(SereneAgendaSidebar),
+      matching: find.byType(SereneBrandIcon),
+    );
+    expect(sidebarBrand, findsOneWidget);
+    final sidebarImg = find.descendant(of: sidebarBrand, matching: find.byType(Image));
+    expect(sidebarImg, findsOneWidget);
     expect(
-      (imageWidget.image as AssetImage).assetName,
+      (tester.widget<Image>(sidebarImg).image as AssetImage).assetName,
+      'assets/branding/serene_agenda_icon.png',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SettingsDialog(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final settingsBrand = find.descendant(
+      of: find.byType(SettingsDialog),
+      matching: find.byType(SereneBrandIcon),
+    );
+    expect(settingsBrand, findsOneWidget);
+    final settingsImg = find.descendant(of: settingsBrand, matching: find.byType(Image));
+    expect(settingsImg, findsOneWidget);
+    expect(
+      (tester.widget<Image>(settingsImg).image as AssetImage).assetName,
       'assets/branding/serene_agenda_icon.png',
     );
   });
