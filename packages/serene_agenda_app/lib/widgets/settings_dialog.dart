@@ -10,6 +10,7 @@ import '../platform/eventkit_channel.dart';
 import '../platform/secure_secret_store.dart';
 import '../state/serene_agenda_controller.dart';
 import '../theme/serene_agenda_theme.dart';
+import 'serene_brand_icon.dart';
 
 /// Multi-tab Settings dialog: General, Calendar, AI, MCP Server, Security & Data.
 class SettingsDialog extends StatefulWidget {
@@ -122,6 +123,9 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
               padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
               child: Row(
                 children: [
+                  // REQ-0036: 独自ブランドアイコン表示
+                  const SereneBrandIcon(size: 22),
+                  const SizedBox(width: 8),
                   const Text('設定', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   const Spacer(),
                   IconButton(

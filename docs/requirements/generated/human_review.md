@@ -12,4 +12,4 @@
 | 未確認 | REQ-0033 | acceptance(macOS ad-hoc署名ビルド実機でのローカル解析実行・Keychain非停止・画面内フィードバック確認, device) 未確認 |
 | 要求の確定待ち | REQ-0034 | draft のまま。active にするか判断が必要 |
 | 要求の確定待ち | REQ-0035 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0036 | draft のまま。active にするか判断が必要 |
+| 未確認 | REQ-0036 | acceptance(macOS Dock・FinderおよびWindowsタスクバー・タイトルバーでの独自アプリアイコン表示確認, device) 未確認 |
