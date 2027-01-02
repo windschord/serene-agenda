@@ -158,10 +158,24 @@ class AiGtdService {
   // 2. Brain-Dump Clarify (raw multiline memo -> structured Next Actions)
   // ---------------------------------------------------------------------------
 
+  // REQ-0033: 未入力・短文の事前判定とローカル解析セルフチェック
+  static List<String> extractBrainDumpSegments(String rawText) {
+    final trimmed = rawText.trim();
+    if (trimmed.isEmpty) return const [];
+    return trimmed
+        .split(RegExp(r'[\n。]+'))
+        .map((l) => l.replaceFirst(RegExp(r'^[-*・•\d.)\s]+'), '').trim())
+        .where((l) => l.length >= 2)
+        .toList();
+  }
+
   Future<List<AiProposal>> clarifyBrainDump(String rawText, {LocalDate? today}) async {
     final currentDay = today ?? LocalDate.today();
     final trimmed = rawText.trim();
-    if (trimmed.isEmpty) return const [];
+    final segments = extractBrainDumpSegments(trimmed);
+    if (trimmed.isEmpty || (_isOffline && segments.isEmpty) || trimmed.length < 2) {
+      return const [];
+    }
 
     if (!_isOffline) {
       try {
@@ -186,13 +200,7 @@ class AiGtdService {
       }
     }
 
-    final lines = trimmed
-        .split(RegExp(r'[\n。]+'))
-        .map((l) => l.replaceFirst(RegExp(r'^[-*・•\d.)\s]+'), '').trim())
-        .where((l) => l.length >= 2)
-        .toList();
-
-    return lines.map((line) {
+    return segments.map((line) {
       final parsed = NaturalDateParser.parse(line, referenceDate: currentDay);
       final title = (parsed != null && parsed.remainingText.length >= 2)
           ? parsed.remainingText
@@ -214,6 +222,23 @@ class AiGtdService {
     }).toList();
   }
 
+  // REQ-0033: DB を変更せずにローカル解析エンジンの疎通を確認する
+  Future<int> runLocalSelfCheck({LocalDate? today}) async {
+    final currentDay = today ?? LocalDate.today();
+    final localService = AiGtdService(
+      repo: repo,
+      provider: const OfflineHeuristicProvider(),
+    );
+    final proposals = await localService.clarifyBrainDump(
+      '明日 9時 見積書を送る\n週次レビュー資料を整理する',
+      today: currentDay,
+    );
+    if (proposals.length < 2) {
+      throw StateError('Local heuristic self-check failed to extract sample actions.');
+    }
+    return proposals.length;
+  }
+
   // ---------------------------------------------------------------------------
   // 3. AI Project Breakdown (Goal -> Headings + Tasks + Checklists)
   // ---------------------------------------------------------------------------
@@ -224,6 +249,8 @@ class AiGtdService {
     String? existingProjectId,
     LocalDate? today,
   }) async {
+    final cleanGoal = goalTitle.trim();
+    if (cleanGoal.isEmpty) return const [];
     final currentDay = today ?? LocalDate.today();
     if (!_isOffline) {
       try {
@@ -232,7 +259,7 @@ class AiGtdService {
               'あなたはGTDプロジェクト設計の専門家です。ゴールを達成可能な見出し(headings)とタスク(tasks)、チェックリストに分解し、{"projectTitle":"","notes":"","headings":[{"title":"","tasks":[{"title":"","estimatedMinutes":30,"checklist":[]}]}]} のJSONのみ返してください。',
           userPrompt: jsonEncode({
             'today': currentDay.toIsoString(),
-            'goalTitle': goalTitle,
+            'goalTitle': cleanGoal,
             'goalNotes': goalNotes,
           }),
         );
@@ -241,7 +268,7 @@ class AiGtdService {
           AiProposal(
             id: repo.newId(),
             kind: AiProposalKind.createProjectPlan,
-            title: parsed['projectTitle'] as String? ?? goalTitle,
+            title: parsed['projectTitle'] as String? ?? cleanGoal,
             rationale: 'AIがゴールを見出し・タスク・チェックリストへ自動分解しました',
             targetProjectId: existingProjectId,
             payload: {
@@ -256,9 +283,9 @@ class AiGtdService {
     }
 
     final plan = {
-      'projectTitle': goalTitle,
+      'projectTitle': cleanGoal,
       if (existingProjectId != null) 'existingProjectId': existingProjectId,
-      'notes': goalNotes.isNotEmpty ? goalNotes : '$goalTitle を達成するための実行計画。',
+      'notes': goalNotes.isNotEmpty ? goalNotes : '$cleanGoal を達成するための実行計画。',
       'headings': [
         {
           'title': '1. ゴール定義・リサーチ',

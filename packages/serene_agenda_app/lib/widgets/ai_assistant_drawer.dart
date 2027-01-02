@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../state/serene_agenda_controller.dart';
 import '../theme/serene_agenda_theme.dart';
 
-// REQ-0018: アプリ内蔵AI-Native GTDワークフロー
+// REQ-0018, REQ-0033: アプリ内蔵AI-Native GTDワークフローと視覚的フィードバック
 /// Slide-over AI-Native GTD Assistant panel covering all 4 workflows:
 /// 1. Inbox Auto-Triage & Brain-Dump Clarify
 /// 2. Project Breakdown (Goal -> Headings + Tasks + Checklists)
@@ -23,6 +23,43 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
   final _dumpCtrl = TextEditingController();
   final _goalCtrl = TextEditingController();
   final _goalNotesCtrl = TextEditingController();
+  String? _prefilledProjectId;
+  String? _lastPrefilledTitle;
+  String? _lastPrefilledNotes;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncActiveProjectPrefill(widget.controller);
+  }
+
+  @override
+  void didUpdateWidget(covariant AiAssistantDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncActiveProjectPrefill(widget.controller);
+  }
+
+  // REQ-0033: 閲覧中プロジェクト名を分解タブの入力欄へ初期補完する（手動編集・消去は尊重）
+  void _syncActiveProjectPrefill(SereneAgendaController c) {
+    final active = c.activeProject;
+    if (active == null) {
+      _prefilledProjectId = null;
+      return;
+    }
+    if (_prefilledProjectId == active.id) return;
+    final goalCanPrefill = _goalCtrl.text.trim().isEmpty || _goalCtrl.text == _lastPrefilledTitle;
+    final notesCanPrefill =
+        _goalNotesCtrl.text.trim().isEmpty || _goalNotesCtrl.text == _lastPrefilledNotes;
+    if (goalCanPrefill) {
+      _goalCtrl.text = active.title;
+      _lastPrefilledTitle = active.title;
+    }
+    if (notesCanPrefill) {
+      _goalNotesCtrl.text = active.notes;
+      _lastPrefilledNotes = active.notes;
+    }
+    _prefilledProjectId = active.id;
+  }
 
   @override
   void dispose() {
@@ -35,6 +72,7 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    _syncActiveProjectPrefill(c);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? SereneAgendaColors.darkSidebar : const Color(0xFFFAFBFD);
     final border = isDark ? SereneAgendaColors.darkBorder : SereneAgendaColors.lightBorder;
@@ -116,6 +154,8 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
                 style: const TextStyle(fontSize: 12, color: SereneAgendaColors.deadlineRed),
               ),
             ),
+          if (c.aiFeedback != null && c.aiFeedback!.tabIndex == c.aiDrawerTabIndex)
+            _buildFeedbackBanner(c.aiFeedback!),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -124,6 +164,44 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
                 if (c.aiDrawerTabIndex == 1) _buildBreakdownTab(c),
                 if (c.aiDrawerTabIndex == 2) _buildTodayPlanTab(c),
                 if (c.aiDrawerTabIndex == 3) _buildWeeklyReviewTab(c),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeedbackBanner(AiRunFeedback fb) {
+    final (Color color, IconData icon) = switch (fb.severity) {
+      AiFeedbackSeverity.success => (SereneAgendaColors.logbookGreen, Icons.check_circle_outline),
+      AiFeedbackSeverity.warning => (SereneAgendaColors.upcomingRed, Icons.info_outline),
+      AiFeedbackSeverity.error => (SereneAgendaColors.deadlineRed, Icons.error_outline),
+      AiFeedbackSeverity.info => (SereneAgendaColors.inboxBlue, Icons.info_outline),
+    };
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(fb.message, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(
+                  '実行 #${fb.runSequence} • ${fb.formattedTime}',
+                  style: TextStyle(fontSize: 10.5, color: Theme.of(context).textTheme.bodySmall?.color),
+                ),
               ],
             ),
           ),
@@ -221,15 +299,11 @@ class _AiAssistantDrawerState extends State<AiAssistantDrawer> {
         FilledButton.icon(
           onPressed: c.aiLoading
               ? null
-              : () {
-                  final goal = _goalCtrl.text.trim();
-                  if (goal.isEmpty) return;
-                  c.runAiProjectBreakdown(
-                    goalTitle: goal,
+              : () => c.runAiProjectBreakdown(
+                    goalTitle: _goalCtrl.text,
                     goalNotes: _goalNotesCtrl.text,
                     existingProjectId: activeProjectId,
-                  );
-                },
+                  ),
           icon: const Icon(Icons.account_tree_outlined, size: 16),
           label: Text(activeProjectId != null ? '開いているPJへ分解追加' : '新規プロジェクト計画を生成'),
         ),

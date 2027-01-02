@@ -49,6 +49,35 @@ class SereneAgendaNavTarget {
   int get hashCode => Object.hash(kind, entityId);
 }
 
+// REQ-0033: ローカル解析を含むAI実行時の視覚的フィードバックモデル
+enum AiFeedbackSeverity { info, success, warning, error }
+
+class AiRunFeedback {
+  final int tabIndex;
+  final int runSequence;
+  final AiFeedbackSeverity severity;
+  final String message;
+  final int proposalCount;
+  final DateTime completedAt;
+
+  const AiRunFeedback({
+    required this.tabIndex,
+    required this.runSequence,
+    required this.severity,
+    required this.message,
+    required this.proposalCount,
+    required this.completedAt,
+  });
+
+  String get formattedTime {
+    final l = completedAt.toLocal();
+    final hh = l.hour.toString().padLeft(2, '0');
+    final mm = l.minute.toString().padLeft(2, '0');
+    final ss = l.second.toString().padLeft(2, '0');
+    return '$hh:$mm:$ss';
+  }
+}
+
 /// Central reactive controller connecting `serene_agenda_core` and platform services to the UI.
 class SereneAgendaController extends ChangeNotifier {
   final SereneAgendaDatabase database;
@@ -81,6 +110,8 @@ class SereneAgendaController extends ChangeNotifier {
   WeeklyReviewSummary? aiWeeklyReview;
   bool aiLoading = false;
   String? aiError;
+  AiRunFeedback? aiFeedback;
+  int _aiRunSeq = 0;
 
   factory SereneAgendaController({
     required SereneAgendaDatabase database,
@@ -861,30 +892,147 @@ class SereneAgendaController extends ChangeNotifier {
     }
   }
 
+  // REQ-0033: 閲覧中プロジェクト参照とローカル解析を含む各AI実行のフィードバック記録
+  Project? get activeProject {
+    if (_nav.kind != SereneAgendaNavKind.project || _nav.entityId == null) {
+      return null;
+    }
+    return repo.getProject(_nav.entityId!);
+  }
+
+  void _recordAiFeedback({
+    required int tabIndex,
+    required AiFeedbackSeverity severity,
+    required String message,
+    required int proposalCount,
+  }) {
+    _aiRunSeq += 1;
+    aiFeedback = AiRunFeedback(
+      tabIndex: tabIndex,
+      runSequence: _aiRunSeq,
+      severity: severity,
+      message: message,
+      proposalCount: proposalCount,
+      completedAt: DateTime.now(),
+    );
+  }
+
+  Future<String> runLocalHeuristicDiagnostic() async {
+    final sw = Stopwatch()..start();
+    final sampleCount = await AiGtdService(
+      repo: repo,
+      provider: const OfflineHeuristicProvider(),
+    ).runLocalSelfCheck(today: _today);
+    sw.stop();
+    final message = 'ローカル解析は正常に動作しています（サンプル抽出: $sampleCount件 / ${sw.elapsedMilliseconds}ms）';
+    showStatus(message);
+    return message;
+  }
+
   Future<void> runAiInboxTriage() async {
     aiLoading = true;
     aiError = null;
     notifyListeners();
     try {
+      final inboxCountNow = repo.getInbox().length;
+      if (inboxCountNow == 0) {
+        _recordAiFeedback(
+          tabIndex: 0,
+          severity: AiFeedbackSeverity.warning,
+          message: 'Inbox に未処理のタスクがありません。タスクを追加するか、下のブレインダンプから分解してください。',
+          proposalCount: 0,
+        );
+        return;
+      }
       final service = AiGtdService(repo: repo, provider: await buildActiveLlmProvider());
-      aiTriageProposals = await service.triageInbox(today: _today);
+      final proposals = await service.triageInbox(today: _today);
+      if (proposals.isEmpty) {
+        _recordAiFeedback(
+          tabIndex: 0,
+          severity: AiFeedbackSeverity.info,
+          message: 'Inbox トリアージを完了しました（提案: 0件）。',
+          proposalCount: 0,
+        );
+        return;
+      }
+      aiTriageProposals = proposals;
+      _recordAiFeedback(
+        tabIndex: 0,
+        severity: AiFeedbackSeverity.success,
+        message: 'Inbox $inboxCountNow件を解析し、${proposals.length}件の提案を生成しました。',
+        proposalCount: proposals.length,
+      );
     } catch (e) {
       aiError = e.toString();
+      _recordAiFeedback(
+        tabIndex: 0,
+        severity: AiFeedbackSeverity.error,
+        message: 'Inbox 解析に失敗しました: $e',
+        proposalCount: 0,
+      );
     } finally {
       aiLoading = false;
       notifyListeners();
     }
   }
 
-  Future<void> runAiBrainDump(String rawText) async {
+  Future<bool> runAiBrainDump(String rawText) async {
+    final trimmed = rawText.trim();
+    if (trimmed.isEmpty) {
+      _recordAiFeedback(
+        tabIndex: 0,
+        severity: AiFeedbackSeverity.warning,
+        message: 'ブレインダンプ欄が空です。タスクにしたいメモを改行区切りで入力してください。',
+        proposalCount: 0,
+      );
+      notifyListeners();
+      return false;
+    }
+    final provider = await buildActiveLlmProvider();
+    final isOffline = provider.type == AiProviderType.offlineHeuristic;
+    if (trimmed.length < 2 || (isOffline && AiGtdService.extractBrainDumpSegments(trimmed).isEmpty)) {
+      _recordAiFeedback(
+        tabIndex: 0,
+        severity: AiFeedbackSeverity.warning,
+        message: '2文字以上のタスク候補を1行以上入力してから実行してください。',
+        proposalCount: 0,
+      );
+      notifyListeners();
+      return false;
+    }
+
     aiLoading = true;
     aiError = null;
     notifyListeners();
     try {
-      final service = AiGtdService(repo: repo, provider: await buildActiveLlmProvider());
-      aiTriageProposals = await service.clarifyBrainDump(rawText, today: _today);
+      final service = AiGtdService(repo: repo, provider: provider);
+      final proposals = await service.clarifyBrainDump(trimmed, today: _today);
+      if (proposals.isEmpty) {
+        _recordAiFeedback(
+          tabIndex: 0,
+          severity: AiFeedbackSeverity.warning,
+          message: '抽出できるタスク候補が見つかりませんでした（提案: 0件）。',
+          proposalCount: 0,
+        );
+        return false;
+      }
+      aiTriageProposals = proposals;
+      _recordAiFeedback(
+        tabIndex: 0,
+        severity: AiFeedbackSeverity.success,
+        message: 'メモから ${proposals.length}件の Next Action 提案を生成しました。',
+        proposalCount: proposals.length,
+      );
+      return true;
     } catch (e) {
       aiError = e.toString();
+      _recordAiFeedback(
+        tabIndex: 0,
+        severity: AiFeedbackSeverity.error,
+        message: 'ブレインダンプ解析に失敗しました: $e',
+        proposalCount: 0,
+      );
+      return false;
     } finally {
       aiLoading = false;
       notifyListeners();
@@ -896,19 +1044,58 @@ class SereneAgendaController extends ChangeNotifier {
     String goalNotes = '',
     String? existingProjectId,
   }) async {
+    final cleanGoal = goalTitle.trim();
+    if (cleanGoal.isEmpty) {
+      _recordAiFeedback(
+        tabIndex: 1,
+        severity: AiFeedbackSeverity.warning,
+        message: '達成したいゴール・プロジェクト名を入力してから実行してください。',
+        proposalCount: 0,
+      );
+      notifyListeners();
+      return;
+    }
     aiLoading = true;
     aiError = null;
     notifyListeners();
     try {
       final service = AiGtdService(repo: repo, provider: await buildActiveLlmProvider());
-      aiBreakdownProposals = await service.breakdownProject(
-        goalTitle: goalTitle,
+      final proposals = await service.breakdownProject(
+        goalTitle: cleanGoal,
         goalNotes: goalNotes,
         existingProjectId: existingProjectId,
         today: _today,
       );
+      if (proposals.isEmpty) {
+        _recordAiFeedback(
+          tabIndex: 1,
+          severity: AiFeedbackSeverity.warning,
+          message: 'プロジェクト計画を生成できませんでした（提案: 0件）。',
+          proposalCount: 0,
+        );
+        return;
+      }
+      aiBreakdownProposals = proposals;
+      final headings = (proposals.first.payload['headings'] as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>();
+      final taskCount = headings.fold<int>(
+        0,
+        (sum, h) => sum + ((h['tasks'] as List<dynamic>? ?? const []).length),
+      );
+      _recordAiFeedback(
+        tabIndex: 1,
+        severity: AiFeedbackSeverity.success,
+        message: '「$cleanGoal」を ${headings.length}セクション・$taskCountタスクへ分解しました。',
+        proposalCount: proposals.length,
+      );
     } catch (e) {
       aiError = e.toString();
+      _recordAiFeedback(
+        tabIndex: 1,
+        severity: AiFeedbackSeverity.error,
+        message: 'プロジェクト分解に失敗しました: $e',
+        proposalCount: 0,
+      );
     } finally {
       aiLoading = false;
       notifyListeners();
@@ -921,9 +1108,24 @@ class SereneAgendaController extends ChangeNotifier {
     notifyListeners();
     try {
       final service = AiGtdService(repo: repo, provider: await buildActiveLlmProvider());
-      aiTodayPlan = await service.planToday(_today);
+      final plan = await service.planToday(_today);
+      aiTodayPlan = plan;
+      _recordAiFeedback(
+        tabIndex: 2,
+        severity: plan.isOverloaded ? AiFeedbackSeverity.warning : AiFeedbackSeverity.success,
+        message: plan.isOverloaded
+            ? '分析完了: 負荷超過を検出（延期提案: ${plan.proposals.length}件）。'
+            : '分析完了: 空き時間に対して計画バランスは良好です（延期提案: 0件）。',
+        proposalCount: plan.proposals.length,
+      );
     } catch (e) {
       aiError = e.toString();
+      _recordAiFeedback(
+        tabIndex: 2,
+        severity: AiFeedbackSeverity.error,
+        message: '今日の計画分析に失敗しました: $e',
+        proposalCount: 0,
+      );
     } finally {
       aiLoading = false;
       notifyListeners();
@@ -936,9 +1138,22 @@ class SereneAgendaController extends ChangeNotifier {
     notifyListeners();
     try {
       final service = AiGtdService(repo: repo, provider: await buildActiveLlmProvider());
-      aiWeeklyReview = await service.runWeeklyReview(_today);
+      final review = await service.runWeeklyReview(_today);
+      aiWeeklyReview = review;
+      _recordAiFeedback(
+        tabIndex: 3,
+        severity: review.proposals.isEmpty ? AiFeedbackSeverity.info : AiFeedbackSeverity.success,
+        message: '週次レビュー診断を完了しました（提案: ${review.proposals.length}件）。',
+        proposalCount: review.proposals.length,
+      );
     } catch (e) {
       aiError = e.toString();
+      _recordAiFeedback(
+        tabIndex: 3,
+        severity: AiFeedbackSeverity.error,
+        message: '週次レビュー診断に失敗しました: $e',
+        proposalCount: 0,
+      );
     } finally {
       aiLoading = false;
       notifyListeners();

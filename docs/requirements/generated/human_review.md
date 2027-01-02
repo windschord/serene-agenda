@@ -9,7 +9,6 @@
 | 要求の確定待ち | REQ-0030 | draft のまま。active にするか判断が必要 |
 | 要求の確定待ち | REQ-0031 | draft のまま。active にするか判断が必要 |
 | 要求の確定待ち | REQ-0032 | draft のまま。active にするか判断が必要 |
-| 要求の確定待ち | REQ-0033 | draft のまま。active にするか判断が必要 |
 | 要求の確定待ち | REQ-0034 | draft のまま。active にするか判断が必要 |
 | 要求の確定待ち | REQ-0035 | draft のまま。active にするか判断が必要 |
 | 要求の確定待ち | REQ-0036 | draft のまま。active にするか判断が必要 |

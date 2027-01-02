@@ -934,7 +934,7 @@ requirements: [
 		title:      "ローカル解析を含むAI実行時の視覚的フィードバックと未入力・0件案内"
 		statement:  "オフラインローカル解析を含むAIアシスタントまたはAI設定画面を操作する時、システムは未入力または対象0件での実行時に理由を画面内へ明示し、プロジェクト閲覧中の分解では開いているプロジェクト情報を初期補完し、解析完了ごとに提案件数または完了ステータスを表示し、macOSのad-hoc署名環境でもKeychain例外で停止せずに動作しなければならない"
 		type:       "functional"
-		status:     "draft"
+		status:     "active"
 		priority:   "must"
 		stories:    ["US-006"]
 		depends_on: ["REQ-0018", "REQ-0019", "REQ-0024"]
@@ -945,6 +945,28 @@ requirements: [
 		}
 		terms: ["タスク", "プロジェクト"]
 		tags:  ["ai", "ui", "macos"]
+		verification: [
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_core/test/ai_mcp_export_test.dart::REQ-0033 clarifyBrainDump, breakdownProject, and runLocalSelfCheck handle empty or short input safely"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/secure_secret_store_test.dart::REQ-0033 OsSecureSecretStore disables macOS data protection keychain for ad-hoc signing compatibility"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/ai_feedback_widget_test.dart::REQ-0033 AiAssistantDrawer shows guidance on empty input or zero inbox items and preserves existing proposals"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/ai_feedback_widget_test.dart::REQ-0033 AiAssistantDrawer prefills active project in breakdown tab and updates completion feedback on every run"
+			},
+			{
+				kind: "test"
+				ref:  "packages/serene_agenda_app/test/ai_feedback_widget_test.dart::REQ-0033 QuickEntryDialog and SettingsDialog provide inline feedback for local heuristic analysis"
+			},
+		]
 	},
 	{
 		id:        "REQ-0034"
